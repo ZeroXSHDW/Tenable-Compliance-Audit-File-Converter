@@ -149,6 +149,22 @@ class TestUpdateConfigFields(unittest.TestCase):
         # description should be first
         self.assertEqual(result["fields"][0], "description")
 
+    def test_update_config_fields_no_duplicate_description(self) -> None:
+        """Test that 'description' is not duplicated when already present."""
+        from execute_all_scripts import update_config_fields
+        
+        config = {
+            "preprocessing": {"key_fields": []},
+            "fields": ["description", "type"],  # description already present
+        }
+        
+        result = update_config_fields(str(FIXTURE), "test_platform", config, self.logger, self.field_logger)
+        
+        # description should appear only once
+        self.assertEqual(result["fields"].count("description"), 1)
+        # description should be first
+        self.assertEqual(result["fields"][0], "description")
+
 
 class TestComputeFieldStatistics(unittest.TestCase):
     """Tests for compute_field_statistics function."""

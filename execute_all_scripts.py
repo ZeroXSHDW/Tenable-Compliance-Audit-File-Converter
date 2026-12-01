@@ -163,12 +163,14 @@ def update_config_fields(audit_file: str, platform: str, config: Dict, logger: l
     if 'key_fields' not in config['preprocessing']:
         config['preprocessing']['key_fields'] = []
     
-    # Ensure 'description' is always included
+    # Ensure 'description' is always included (only once)
     if detected_fields:
         config['fields'] = ['description'] + sorted([f for f in detected_fields if f != 'description'])
         logger.info(f"Automatically updated config for {audit_file}: fields={config['fields']}")
     else:
-        config['fields'] = ['description'] + config['fields']
+        # Only prepend 'description' if not already present
+        if 'description' not in config['fields']:
+            config['fields'] = ['description'] + config['fields']
         logger.warning(f"No fields detected for {audit_file}, using existing fields with description: {config['fields']}")
     
     # Log field accuracy

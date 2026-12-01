@@ -61,7 +61,8 @@ def generate_status(output_dir: str, config: dict, logger: logging.Logger) -> No
                         f.write(f"INFO - JSON file {json_file}: {item_count} items\n")
                         
                         filename = os.path.basename(json_file).replace("extracted_data_", "").replace(".json", "")
-                        extract_log = os.path.join(config['directories']['debug_dir'], "audit_logs", f"extract_log_{filename}.txt")
+                        debug_dir = config.get('directories', {}).get('debug_dir', 'debug')
+                        extract_log = os.path.join(debug_dir, "audit_logs", f"extract_log_{filename}.txt")
                         if os.path.exists(extract_log):
                             with open(extract_log, 'r', encoding='utf-8') as ef:
                                 content = ef.read()
