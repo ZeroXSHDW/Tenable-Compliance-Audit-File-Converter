@@ -16,7 +16,7 @@ except ImportError:
 import chardet
 from tqdm import tqdm
 
-__version__ = "2.0.0"
+__version__ = "2.0.1"
 __changelog__ = """
 2.0.0:
 - Initial implementation for audit file processing utilities
@@ -29,6 +29,9 @@ __changelog__ = """
 - Added config checksum verification
 - Enhanced sanitization logging to track field and file
 - Elevated config checksum and sanitization logs to INFO level
+2.0.1:
+- Fixed setup_logger to create log directory if it doesn't exist
+- Fixed sanitize_cell_value to properly handle XLSX control characters
 """
 
 FILENAME_PATTERN = re.compile(r'[^a-zA-Z0-9_.-]+')
@@ -39,6 +42,10 @@ def setup_logger(name: str, log_file: str, config: dict) -> logging.Logger:
     logger.setLevel(getattr(logging, config.get('logging', {}).get('level', 'INFO')))
     
     if not logger.handlers:
+        # Ensure log directory exists
+        log_dir = os.path.dirname(log_file)
+        if log_dir:
+            os.makedirs(log_dir, exist_ok=True)
         file_handler = logging.FileHandler(log_file, encoding='utf-8')
         file_handler.setFormatter(logging.Formatter(config.get('logging', {}).get('format', '%(asctime)s - %(levelname)s - %(message)s')))
         logger.addHandler(file_handler)
@@ -127,7 +134,9 @@ def sanitize_cell_value(value: str, field: str, file_path: str) -> str:
     logger = logging.getLogger('audit_utils')
     if not isinstance(value, str):
         value = str(value)
-    sanitized = re.sub(r'[^\x20-\x7E\xA0-\xFFFF]', '[INVALID_CHAR]', value)
+    # XLSX doesn't allow null bytes or most control characters (except tab, newline, return)
+    # Replace invalid characters with a placeholder
+    sanitized = re.sub(r'[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]', '[INVALID_CHAR]', value)
     if sanitized != value:
         logger.info(f"Sanitized cell value in {file_path}, field '{field}': {value[:50]}... to {sanitized[:50]}...")
     else:

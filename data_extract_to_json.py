@@ -5,7 +5,7 @@ import logging
 from typing import Dict, List, Set
 from audit_utils import detect_encoding, validate_json_file
 
-__version__ = "2.0.4"
+__version__ = "2.0.5"
 __changelog__ = """
 2.0.0:
 - Initial implementation for extracting audit files to JSON
@@ -21,6 +21,8 @@ __changelog__ = """
 - Removed erroneous self-import causing circular import error
 2.0.4:
 - Aligned folder creation with automatic setup in execute_all_scripts
+2.0.5:
+- Fixed potential undefined variable error in exception handler
 """
 
 def is_valid_key(key: str) -> bool:
@@ -135,5 +137,6 @@ def extract_to_json(audit_file: str, output_dir: str, config: Dict, logger: logg
     
     except Exception as e:
         logger.error(f"Failed to extract {audit_file} to JSON: {str(e)}")
-        file_logger.error(f"Extraction failed: {str(e)}") if 'file_logger' in locals() else None
+        if 'file_logger' in locals():
+            file_logger.error(f"Extraction failed: {str(e)}")
         return ""

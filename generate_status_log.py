@@ -8,7 +8,7 @@ import time
 from datetime import datetime
 from audit_utils import cached_config, setup_logger, validate_json_file
 
-__version__ = "2.0.0"
+__version__ = "2.0.1"
 __changelog__ = """
 2.0.0:
 - Initial implementation for generating status logs
@@ -18,6 +18,10 @@ __changelog__ = """
 - Added block count summary from extract logs
 - Enhanced block count logging for all files
 - Added retry logic for file access errors
+2.0.1:
+- Fixed extract log path to include audit_logs subdirectory
+- Fixed variable shadowing bug in block count logging
+- Added proper handling for missing openpyxl dependency
 """
 
 def generate_status(output_dir: str, config: dict, logger: logging.Logger) -> None:
@@ -53,16 +57,16 @@ def generate_status(output_dir: str, config: dict, logger: logging.Logger) -> No
                         f.write(f"INFO - JSON file {json_file}: {item_count} items\n")
                         
                         filename = os.path.basename(json_file).replace("extracted_data_", "").replace(".json", "")
-                        extract_log = os.path.join(config['directories']['debug_dir'], f"extract_log_{filename}.txt")
+                        extract_log = os.path.join(config['directories']['debug_dir'], "audit_logs", f"extract_log_{filename}.txt")
                         if os.path.exists(extract_log):
                             with open(extract_log, 'r', encoding='utf-8') as ef:
                                 content = ef.read()
                                 block_match = re.search(r"Block counts: custom_item=(\d+), item=(\d+), variable=(\d+)", content)
                                 if block_match:
                                     custom_item_count = int(block_match.group(1))
-                                    item_count = int(block_match.group(2))
+                                    block_item_count = int(block_match.group(2))
                                     variable_count = int(block_match.group(3))
-                                    f.write(f"INFO - Block counts for {json_file}: custom_item={custom_item_count}, item={item_count}, variable={variable_count}, total={custom_item_count + item_count + variable_count}\n")
+                                    f.write(f"INFO - Block counts for {json_file}: custom_item={custom_item_count}, item={block_item_count}, variable={variable_count}, total={custom_item_count + block_item_count + variable_count}\n")
                                 else:
                                     f.write(f"WARN - No block counts found in {extract_log}\n")
                         else:
@@ -78,7 +82,12 @@ def generate_status(output_dir: str, config: dict, logger: logging.Logger) -> No
             
             for xlsx_file in xlsx_files:
                 try:
-                    import openpyxl
+                    try:
+                        import openpyxl
+                    except ImportError:
+                        logger.error("openpyxl is not installed, cannot process XLSX files")
+                        f.write(f"ERROR - Cannot process XLSX file {xlsx_file}: openpyxl not installed\n")
+                        continue
                     wb = openpyxl.load_workbook(xlsx_file)
                     ws = wb.active
                     row_count = sum(1 for _ in ws.rows) - 1  # Exclude header
@@ -94,13 +103,19 @@ def generate_status(output_dir: str, config: dict, logger: logging.Logger) -> No
                 with open(jf, 'r', encoding='utf-8') as jf_handle:
                     json_row_total += len(json.load(jf_handle))
             xlsx_row_total = 0
-            if xlsx_files:
+            try:
                 import openpyxl
-            for xf in xlsx_files:
-                if not os.path.exists(xf):
-                    continue
-                wb = openpyxl.load_workbook(xf)
-                xlsx_row_total += sum(1 for _ in wb.active.rows) - 1
+            except ImportError:
+                logger.error("openpyxl is not installed, cannot process XLSX files")
+            else:
+                for xf in xlsx_files:
+                    if not os.path.exists(xf):
+                        continue
+                    try:
+                        wb = openpyxl.load_workbook(xf)
+                        xlsx_row_total += sum(1 for _ in wb.active.rows) - 1
+                    except Exception as e:
+                        logger.warning(f"Could not read XLSX file {xf}: {str(e)}")
             f.write(f"Summary - JSON Files: {len(json_files)}, XLSX Files: {len(xlsx_files)}, "
                     f"Valid Data Rows (json): {json_row_total}, "
                     f"Valid Data Rows (xlsx): {xlsx_row_total}\n")

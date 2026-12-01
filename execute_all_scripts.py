@@ -14,7 +14,7 @@ from audit_extract_helper import process_file
 from audit_parse_detector import detect_missing_keys
 from generate_status_log import generate_status
 
-__version__ = "2.1.0"
+__version__ = "2.1.1"
 __changelog__ = """
 2.0.0:
 - Initial implementation for executing all audit processing scripts
@@ -62,6 +62,9 @@ __changelog__ = """
 2.1.0:
 - Updated to scan audit files/portal_audits/<platform>/*.audit for platform subfolders
 - Removed all Nessus and master HTML references
+2.1.1:
+- Fixed parallel_processing default not being set when loading config
+- Removed residual CSV folder cleanup code
 """
 
 def setup_logging(debug_dir: str, config: Dict = None) -> logging.Logger:
@@ -387,7 +390,6 @@ def execute_all(audit_dir: str, output_dir: str, config: Dict, logger: logging.L
         os.makedirs(os.path.join(output_dir, "json"), exist_ok=True)
         os.makedirs(os.path.join(output_dir, "xlsx"), exist_ok=True)
         os.makedirs(os.path.join(output_dir, "html"), exist_ok=True)
-        os.makedirs(os.path.join(output_dir, "csv"), exist_ok=True)
         os.makedirs(os.path.join(os.path.dirname(output_dir), "debug", "audit_logs"), exist_ok=True)
         os.makedirs(os.path.join(os.path.dirname(output_dir), "config"), exist_ok=True)
         
@@ -397,12 +399,6 @@ def execute_all(audit_dir: str, output_dir: str, config: Dict, logger: logging.L
         if verbose:
             logger.setLevel(logging.DEBUG)
             logger.debug("Verbose logging enabled")
-        
-        # Clean up existing CSV files
-        csv_dir = os.path.join(output_dir, "csv")
-        for csv_file in glob.glob(os.path.join(csv_dir, "*.csv")):
-            os.remove(csv_file)
-            logger.info(f"Removed residual CSV file: {csv_file}")
         
         # Accept either portal_audits/<platform>/*.audit (raw Tenable extract)
         # or <platform>/*.audit (flattened layout from INSTRUCTIONS.txt / README).
@@ -535,6 +531,8 @@ def main() -> None:
             config['output'] = {}
         if 'output_format' not in config['output']:
             config['output']['output_format'] = ["xlsx", "html"]
+        if 'parallel_processing' not in config['output']:
+            config['output']['parallel_processing'] = True
         
         logger.info(f"Python version: {sys.version}")
         logger.info(f"Working directory: {os.getcwd()}")

@@ -10,7 +10,7 @@ from openpyxl.utils import get_column_letter
 from typing import Dict, List
 from html import escape
 
-__version__ = "2.0.5"
+__version__ = "2.0.6"
 __changelog__ = """
 2.0.0:
 - Initial implementation for converting JSON to XLSX
@@ -31,6 +31,9 @@ __changelog__ = """
 2.0.5:
 - Aligned folder creation with automatic setup in execute_all_scripts
 - Removed master HTML references
+2.0.6:
+- Fixed error handling in main() to initialize logger before try block
+- Removed redundant html import check (html is built-in)
 """
 
 def setup_xlsx_conversion_logger(debug_dir: str, config: Dict) -> logging.Logger:
@@ -51,12 +54,7 @@ def ensure_dependencies(logger: logging.Logger, output_formats: List[str], paral
     except ImportError:
         logger.error("openpyxl is not installed. Install it using 'pip install openpyxl==3.1.3'")
         raise
-    if 'html' in output_formats:
-        try:
-            import html
-        except ImportError:
-            logger.error("html module is not available")
-            raise
+    # html is a built-in Python module, always available
 
 def write_xlsx(xlsx_file: str, fields: List[str], items: List[Dict], config: Dict, logger: logging.Logger) -> None:
     """Write items to an XLSX file with enhanced formatting."""
@@ -143,10 +141,10 @@ def write_html(html_file: str, fields: List[str], items: List[Dict], config: Dic
 
 def process_file(json_file: str, output_dir: str, config: Dict, logger: logging.Logger) -> None:
     """Process a JSON file to generate XLSX and HTML files."""
+    # Initialize XLSX conversion logger early
+    xlsx_logger = setup_xlsx_conversion_logger(config['directories']['debug_dir'], config)
+    
     try:
-        # Initialize XLSX conversion logger
-        xlsx_logger = setup_xlsx_conversion_logger(config['directories']['debug_dir'], config)
-        
         # Validate input
         if not os.path.isfile(json_file):
             logger.error(f"JSON file {json_file} does not exist")
@@ -161,7 +159,8 @@ def process_file(json_file: str, output_dir: str, config: Dict, logger: logging.
         
         # Ensure dependencies
         output_formats = config.get('output', {}).get('output_format', ['xlsx'])
-        ensure_dependencies(logger, output_formats, config.get('output', {}).get('parallel_processing', True))
+        parallel_processing = config.get('output', {}).get('parallel_processing', True)
+        ensure_dependencies(logger, output_formats, parallel_processing)
         
         # Load JSON data
         start_time = time.time()
@@ -216,22 +215,22 @@ def main() -> None:
     parser.add_argument("output_dir", help="Output directory for XLSX and HTML")
     args = parser.parse_args()
 
-    try:
-        config = {
-            "directories": {"debug_dir": "debug"},
-            "fields": ["description", "type", "cmd", "value"],
-            "output": {"output_format": ["xlsx", "html"], "parallel_processing": True},
-            "logging": {
-                "level": "INFO",
-                "format": "%(asctime)s - %(levelname)s - %(message)s"
-            }
+    config = {
+        "directories": {"debug_dir": "debug"},
+        "fields": ["description", "type", "cmd", "value"],
+        "output": {"output_format": ["xlsx", "html"], "parallel_processing": True},
+        "logging": {
+            "level": "INFO",
+            "format": "%(asctime)s - %(levelname)s - %(message)s"
         }
-        logger = logging.getLogger("audit_extract_helper")
-        logger.setLevel(logging.INFO)
-        handler = logging.FileHandler(os.path.join(config['directories']['debug_dir'], "extract_helper_main_log.txt"))
-        handler.setFormatter(logging.Formatter(config['logging']['format']))
-        logger.addHandler(handler)
-        
+    }
+    logger = logging.getLogger("audit_extract_helper")
+    logger.setLevel(logging.INFO)
+    handler = logging.FileHandler(os.path.join(config['directories']['debug_dir'], "extract_helper_main_log.txt"))
+    handler.setFormatter(logging.Formatter(config['logging']['format']))
+    logger.addHandler(handler)
+    
+    try:
         process_file(args.json_file, args.output_dir, config, logger)
         
     except Exception as e:

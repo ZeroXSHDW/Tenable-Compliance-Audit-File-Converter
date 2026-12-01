@@ -82,7 +82,7 @@ Converts Tenable Compliance Audit Files (`audits.tar.gz` from [Tenable](https://
 python3 execute_all_scripts.py "audit files" "output files" --verbose
 ```
 
-- Creates `output files/{json,xlsx,html,csv}`, `debug/audit_logs`, and `config` folders as needed.
+- Creates `output files/{json,xlsx,html}`, `debug/audit_logs`, and `config` folders as needed.
 - Processes `.audit` files into JSON, XLSX, and HTML.
 - See CLI help: `python3 execute_all_scripts.py --help`
 
@@ -139,7 +139,7 @@ Without quotes, the shell splits on spaces and the script will receive wrong arg
   ```bash
   grep __version__ audit_extract_helper.py
   ```
-  Should be `2.0.5`.
+  Should be `2.0.6`.
 - **Permissions**:
   ```bash
   chmod -R u+rw .

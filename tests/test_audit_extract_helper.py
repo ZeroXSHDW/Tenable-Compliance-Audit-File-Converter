@@ -1,0 +1,178 @@
+"""Tests for audit_extract_helper module."""
+from __future__ import annotations
+
+import json
+import logging
+import tempfile
+import unittest
+from pathlib import Path
+
+FIXTURE = Path(__file__).resolve().parent / "fixtures" / "tiny.audit"
+
+
+class TestProcessFile(unittest.TestCase):
+    """Tests for process_file function."""
+
+    def setUp(self):
+        """Set up test fixtures."""
+        self.logger = logging.getLogger("test_audit_extract_helper")
+        self.logger.addHandler(logging.NullHandler())
+
+    def test_process_file_creates_xlsx(self) -> None:
+        """Test that process_file creates an XLSX file."""
+        from audit_extract_helper import process_file
+        
+        with tempfile.TemporaryDirectory() as tmp:
+            # Create a valid JSON file
+            json_path = Path(tmp) / "test_data.json"
+            test_data = [
+                {"description": "Test item 1", "type": "TEST", "value": "test1"},
+                {"description": "Test item 2", "type": "TEST", "value": "test2"},
+            ]
+            with open(json_path, 'w', encoding='utf-8') as f:
+                json.dump(test_data, f)
+            
+            config = {
+                "directories": {"debug_dir": tmp},
+                "fields": ["description", "type", "value"],
+                "output": {"output_format": ["xlsx"], "parallel_processing": False},
+                "logging": {"level": "INFO", "format": "%(message)s"},
+            }
+            
+            process_file(str(json_path), tmp, config, self.logger)
+            
+            # Check XLSX file was created
+            xlsx_files = list(Path(tmp).glob("**/*.xlsx"))
+            self.assertGreaterEqual(len(xlsx_files), 1)
+
+    def test_process_file_creates_html(self) -> None:
+        """Test that process_file creates an HTML file when specified."""
+        from audit_extract_helper import process_file
+        
+        with tempfile.TemporaryDirectory() as tmp:
+            # Create a valid JSON file
+            json_path = Path(tmp) / "test_data.json"
+            test_data = [
+                {"description": "Test item 1", "type": "TEST", "value": "test1"},
+            ]
+            with open(json_path, 'w', encoding='utf-8') as f:
+                json.dump(test_data, f)
+            
+            config = {
+                "directories": {"debug_dir": tmp},
+                "fields": ["description", "type", "value"],
+                "output": {"output_format": ["html"], "parallel_processing": False},
+                "logging": {"level": "INFO", "format": "%(message)s"},
+            }
+            
+            process_file(str(json_path), tmp, config, self.logger)
+            
+            # Check HTML file was created
+            html_files = list(Path(tmp).glob("**/*.html"))
+            self.assertGreaterEqual(len(html_files), 1)
+
+    def test_process_file_nonexistent_json(self) -> None:
+        """Test that process_file handles nonexistent JSON files gracefully."""
+        from audit_extract_helper import process_file
+        
+        with tempfile.TemporaryDirectory() as tmp:
+            config = {
+                "directories": {"debug_dir": tmp},
+                "fields": ["description"],
+                "output": {"output_format": ["xlsx"], "parallel_processing": False},
+                "logging": {"level": "INFO", "format": "%(message)s"},
+            }
+            
+            # Should not raise an exception
+            process_file("/nonexistent/path.json", tmp, config, self.logger)
+
+
+class TestWriteXlsx(unittest.TestCase):
+    """Tests for write_xlsx function."""
+
+    def setUp(self):
+        """Set up test fixtures."""
+        self.logger = logging.getLogger("test_write_xlsx")
+        self.logger.addHandler(logging.NullHandler())
+
+    def test_write_xlsx_creates_file(self) -> None:
+        """Test that write_xlsx creates a valid XLSX file."""
+        from audit_extract_helper import write_xlsx
+        
+        with tempfile.TemporaryDirectory() as tmp:
+            xlsx_path = Path(tmp) / "test.xlsx"
+            fields = ["description", "type", "value"]
+            items = [
+                {"description": "Item 1", "type": "TYPE1", "value": "value1"},
+                {"description": "Item 2", "type": "TYPE2", "value": "value2"},
+            ]
+            config = {"output": {"parallel_processing": False}}
+            
+            write_xlsx(str(xlsx_path), fields, items, config, self.logger)
+            
+            # Check file exists
+            self.assertTrue(xlsx_path.is_file())
+
+
+class TestWriteHtml(unittest.TestCase):
+    """Tests for write_html function."""
+
+    def setUp(self):
+        """Set up test fixtures."""
+        self.logger = logging.getLogger("test_write_html")
+        self.logger.addHandler(logging.NullHandler())
+
+    def test_write_html_creates_file(self) -> None:
+        """Test that write_html creates a valid HTML file."""
+        from audit_extract_helper import write_html
+        
+        with tempfile.TemporaryDirectory() as tmp:
+            html_path = Path(tmp) / "test.html"
+            fields = ["description", "type", "value"]
+            items = [
+                {"description": "Item 1", "type": "TYPE1", "value": "value1"},
+            ]
+            config = {}
+            
+            write_html(str(html_path), fields, items, config, self.logger)
+            
+            # Check file exists
+            self.assertTrue(html_path.is_file())
+            
+            # Check content
+            with open(html_path, 'r', encoding='utf-8') as f:
+                content = f.read()
+            self.assertIn("<table>", content)
+            self.assertIn("Item 1", content)
+
+
+class TestEnsureDependencies(unittest.TestCase):
+    """Tests for ensure_dependencies function."""
+
+    def setUp(self):
+        """Set up test fixtures."""
+        self.logger = logging.getLogger("test_ensure_dependencies")
+        self.logger.addHandler(logging.NullHandler())
+
+    def test_ensure_dependencies_html_format(self) -> None:
+        """Test ensure_dependencies with html format (always available)."""
+        from audit_extract_helper import ensure_dependencies
+        
+        # html is built-in, should not raise
+        ensure_dependencies(self.logger, ["html"], False)
+
+    def test_ensure_dependencies_xlsx_format(self) -> None:
+        """Test ensure_dependencies with xlsx format."""
+        from audit_extract_helper import ensure_dependencies
+        
+        # openpyxl might not be installed in test env, but function should not error
+        # on the html check
+        try:
+            ensure_dependencies(self.logger, ["xlsx"], False)
+        except ImportError:
+            # Expected if openpyxl is not installed
+            pass
+
+
+if __name__ == "__main__":
+    unittest.main()
