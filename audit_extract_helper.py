@@ -4,13 +4,18 @@ import json
 import logging
 import time
 import argparse
-import openpyxl
-from openpyxl.styles import Font, Border, Side, PatternFill, Alignment
-from openpyxl.utils import get_column_letter
-from typing import Dict, List
 from html import escape
+from typing import Dict, List
 
-__version__ = "2.0.7"
+try:
+    import openpyxl
+    from openpyxl.styles import Font, Border, Side, PatternFill, Alignment
+    from openpyxl.utils import get_column_letter
+    OPENPYXL_AVAILABLE = True
+except ImportError:
+    OPENPYXL_AVAILABLE = False
+
+__version__ = "2.0.8"
 __changelog__ = """
 2.0.0:
 - Initial implementation for converting JSON to XLSX
@@ -34,10 +39,10 @@ __changelog__ = """
 2.0.6:
 - Fixed error handling in main() to initialize logger before try block
 - Removed redundant html import check (html is built-in)
-2.0.7:
-- Fixed ensure_dependencies to properly check output_formats list
-- Fixed config access to handle missing 'output' and 'directories' keys
-- Fixed xlsx_logger error handling in exception blocks
+2.0.8:
+- Fixed openpyxl import to use graceful try/except handling
+- Added OPENPYXL_AVAILABLE flag for dependency checking
+- Added openpyxl availability check in write_xlsx function
 """
 
 def setup_xlsx_conversion_logger(debug_dir: str, config: Dict = None) -> logging.Logger:
@@ -73,6 +78,10 @@ def ensure_dependencies(logger: logging.Logger, output_formats: List[str], paral
 
 def write_xlsx(xlsx_file: str, fields: List[str], items: List[Dict], config: Dict, logger: logging.Logger) -> None:
     """Write items to an XLSX file with enhanced formatting."""
+    if not OPENPYXL_AVAILABLE:
+        logger.error("openpyxl is not installed, cannot write XLSX")
+        raise ImportError("openpyxl is not installed")
+    
     try:
         wb = openpyxl.Workbook()
         ws = wb.active

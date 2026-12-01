@@ -14,7 +14,7 @@ from audit_extract_helper import process_file
 from audit_parse_detector import detect_missing_keys
 from generate_status_log import generate_status
 
-__version__ = "2.1.3"
+__version__ = "2.1.4"
 __changelog__ = """
 2.0.0:
 - Initial implementation for executing all audit processing scripts
@@ -70,10 +70,14 @@ __changelog__ = """
 - Fixed config access to handle missing 'output' and 'directories' keys
 - Fixed process_audit_file to initialize config['output'] before setting keys
 - Added proper handling for missing chardet and tqdm dependencies
-2.1.3:
-- Fixed process_audit_file to initialize config['output'] before setting keys
-- Fixed process_file xlsx_dir/html_dir access with safe dict.get()
-- Fixed generate_status_log config access with safe dict.get()
+2.1.4:
+- Added new detect_audit_fields() function with clearer return values (all_keys, missing_keys, unexpected_keys)
+- Added backward-compatible detect_missing_keys() that wraps the new function
+- Fixed detect_fields() to use new detect_missing_keys() signature
+- Fixed main() in audit_parse_detector.py to use descriptive variable names
+- Fixed import of openpyxl in audit_extract_helper.py to use graceful try/except handling
+- Added OPENPYXL_AVAILABLE flag for dependency checking
+- Added openpyxl availability check in write_xlsx function
 """
 
 def setup_logging(debug_dir: str, config: Dict = None) -> logging.Logger:
@@ -142,7 +146,10 @@ def save_platform_config(config: Dict, platform: str, config_dir: str, logger: l
     return config_path
 
 def detect_fields(audit_file: str, logger: logging.Logger) -> Set[str]:
-    """Detect fields in an audit file."""
+    """Detect fields in an audit file.
+    
+    Returns a set of field names found in the audit file.
+    """
     try:
         missing_keys, all_keys = detect_missing_keys(audit_file, set())
         logger.info(f"Detected fields in {audit_file}: {sorted(all_keys)}")

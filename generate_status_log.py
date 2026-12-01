@@ -22,6 +22,13 @@ __changelog__ = """
 - Fixed extract log path to include audit_logs subdirectory
 - Fixed variable shadowing bug in block count logging
 - Added proper handling for missing openpyxl dependency
+2.0.3:
+- Removed erroneous self-import causing circular import error
+- Added safe config dictionary access for debug_dir and logging config
+2.0.3:
+- Removed erroneous self-import causing circular import error
+- Added safe config dictionary access for debug_dir and logging config
+- Added graceful openpyxl import handling at point of use (not module level)
 2.0.2:
 - Fixed config access to handle missing 'directories' and 'debug_dir' keys
 """

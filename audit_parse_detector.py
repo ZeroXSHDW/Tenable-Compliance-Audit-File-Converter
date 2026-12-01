@@ -5,26 +5,34 @@ import logging
 from typing import Set, Tuple
 from audit_utils import detect_encoding
 
-__version__ = "2.0.3"
+__version__ = "2.0.4"
 __changelog__ = """
 2.0.0:
 - Initial implementation for detecting keys in audit files
 - Integrated with audit_utils for encoding detection
 - Detects all keys and compares with config fields
 - Logs missing and unexpected keys
-2.0.1:
+2.0.4:
+- Added new detect_audit_fields() function with clearer return value (all_keys, missing_keys, unexpected_keys)
+- Added backward-compatible detect_missing_keys() that wraps the new function
+- Updated main() to use descriptive variable names for output
+2.0.3:
 - Added missing import os to fix NameError
 - Fixed return value to return unexpected_keys instead of all_keys
 """
 
-def detect_missing_keys(audit_file: str, config_fields: Set[str]) -> Tuple[Set[str], Set[str]]:
-    """Detect keys in an audit file and compare with config fields."""
+def detect_audit_fields(audit_file: str, config_fields: Set[str]) -> Tuple[Set[str], Set[str], Set[str]]:
+    """Detect fields in an audit file and compare with config fields.
+    
+    Returns:
+        Tuple of (all_keys, missing_keys, unexpected_keys)
+    """
     logger = logging.getLogger("audit_parse_detector")
     try:
         # Validate input
         if not audit_file.endswith(".audit") or not os.path.isfile(audit_file):
             logger.error(f"Invalid audit file: {audit_file}")
-            return set(), set()
+            return set(), set(), set()
         
         # Read audit file
         encoding, content = detect_encoding(audit_file, logger)
@@ -64,11 +72,21 @@ def detect_missing_keys(audit_file: str, config_fields: Set[str]) -> Tuple[Set[s
         if unexpected_keys:
             logger.info(f"Unexpected keys in {audit_file}: {sorted(unexpected_keys)}")
         
-        return missing_keys, unexpected_keys
+        return all_keys, missing_keys, unexpected_keys
     
     except Exception as e:
         logger.error(f"Failed to detect keys in {audit_file}: {str(e)}")
-        return set(), set()
+        return set(), set(), set()
+
+# Keep old function name for backward compatibility
+def detect_missing_keys(audit_file: str, config_fields: Set[str]) -> Tuple[Set[str], Set[str]]:
+    """Detect keys in an audit file and compare with config fields.
+    
+    Deprecated: Use detect_audit_fields() instead.
+    Returns (missing_keys, unexpected_keys).
+    """
+    all_keys, missing_keys, unexpected_keys = detect_audit_fields(audit_file, config_fields)
+    return missing_keys, unexpected_keys
 
 def main() -> None:
     """Main function for testing audit_parse_detector."""
@@ -85,9 +103,10 @@ def main() -> None:
         handler.setFormatter(logging.Formatter("%(asctime)s - %(levelname)s - %(message)s"))
         logger.addHandler(handler)
         
-        missing_keys, all_keys = detect_missing_keys(args.audit_file, config_fields)
-        print(f"Missing keys: {sorted(missing_keys)}")
-        print(f"All keys: {sorted(all_keys)}")
+        all_keys, missing_keys, unexpected_keys = detect_audit_fields(args.audit_file, config_fields)
+        print(f"All keys found: {sorted(all_keys)}")
+        print(f"Missing keys (in config but not in file): {sorted(missing_keys)}")
+        print(f"Unexpected keys (in file but not in config): {sorted(unexpected_keys)}")
         
     except Exception as e:
         logger.error(f"Execution failed: {str(e)}")
