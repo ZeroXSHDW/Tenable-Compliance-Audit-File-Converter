@@ -1,7 +1,9 @@
 import os
 import re
+import sys
 import json
 import logging
+import argparse
 from typing import Dict, List, Set
 from audit_utils import detect_encoding, validate_json_file
 
@@ -38,11 +40,15 @@ def extract_to_json(audit_file: str, output_dir: str, config: Dict, logger: logg
         filename = os.path.basename(audit_file).replace(".audit", "")
         json_output = os.path.join(output_dir, f"extracted_data_{filename}.json")
         
-        # Safely get debug_dir from config
+        # Safely get debug_dir from config and create log directory BEFORE logger setup
         debug_dir = config.get('directories', {}).get('debug_dir', 'debug')
         log_dir = os.path.join(debug_dir, "audit_logs")
-        os.makedirs(log_dir, exist_ok=True)
+        os.makedirs(log_dir, exist_ok=True)  # Create directory before log file handler
         log_file = os.path.join(log_dir, f"extract_log_{filename}.txt")
+        
+        # Ensure log directory exists right before creating the file handler
+        # (extra safety in case of race conditions or test environment issues)
+        os.makedirs(os.path.dirname(log_file), exist_ok=True)
         
         # Set up file-specific logger
         logging_config = config.get('logging', {})
@@ -144,5 +150,46 @@ def extract_to_json(audit_file: str, output_dir: str, config: Dict, logger: logg
                     file_handler.close()
                 except Exception:
                     pass
-            file_logger.error(f"Extraction failed: {str(e)}")
+            try:
+                file_logger.error(f"Extraction failed: {str(e)}")
+            except Exception:
+                pass
         return ""
+
+def main() -> None:
+    """Main function for testing data_extract_to_json."""
+    parser = argparse.ArgumentParser(description="Extract audit files to JSON.")
+    parser.add_argument("audit_file", help="Input audit file")
+    parser.add_argument("output_dir", help="Output directory for JSON")
+    args = parser.parse_args()
+
+    config = {
+        "directories": {"debug_dir": "debug"},
+        "fields": [],
+        "logging": {
+            "level": "INFO",
+            "format": "%(asctime)s - %(levelname)s - %(message)s"
+        }
+    }
+    logger = logging.getLogger("data_extract_to_json")
+    logger.setLevel(logging.INFO)
+    handler = logging.StreamHandler(sys.stdout)
+    handler.setFormatter(logging.Formatter("%(asctime)s - %(levelname)s - %(message)s"))
+    logger.addHandler(handler)
+    
+    debug_dir = config.get('directories', {}).get('debug_dir', 'debug')
+    os.makedirs(debug_dir, exist_ok=True)
+    
+    try:
+        json_output = extract_to_json(args.audit_file, args.output_dir, config, logger)
+        if json_output:
+            print(f"Successfully created: {json_output}")
+        else:
+            print("Extraction failed")
+            sys.exit(1)
+    except Exception as e:
+        logger.error(f"Execution failed: {str(e)}")
+        sys.exit(1)
+
+if __name__ == "__main__":
+    main()

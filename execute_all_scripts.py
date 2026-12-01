@@ -11,7 +11,7 @@ from datetime import datetime
 from audit_utils import cached_config, setup_logger, get_config_checksum, verify_config_unchanged
 from data_extract_to_json import extract_to_json
 from audit_extract_helper import process_file
-from audit_parse_detector import detect_missing_keys
+from audit_parse_detector import detect_audit_fields
 from generate_status_log import generate_status
 
 __version__ = "2.1.4"
@@ -147,11 +147,11 @@ def save_platform_config(config: Dict, platform: str, config_dir: str, logger: l
 
 def detect_fields(audit_file: str, logger: logging.Logger) -> Set[str]:
     """Detect fields in an audit file.
-    
+
     Returns a set of field names found in the audit file.
     """
     try:
-        missing_keys, all_keys = detect_missing_keys(audit_file, set())
+        all_keys, _, _ = detect_audit_fields(audit_file, set())
         logger.info(f"Detected fields in {audit_file}: {sorted(all_keys)}")
         return all_keys
     except Exception as e:
