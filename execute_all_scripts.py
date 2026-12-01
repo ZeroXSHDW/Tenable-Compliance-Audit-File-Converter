@@ -106,7 +106,7 @@ def setup_field_accuracy_logger(debug_dir: str, config: Dict = None) -> logging.
     logger.handlers.clear()
     handler = logging.FileHandler(log_file, encoding='utf-8')
     default_format = "%(asctime)s - %(levelname)s - %(message)s"
-    log_format = config['logging']['format'] if config and 'logging' in config else default_format
+    log_format = config.get('logging', {}).get('format', default_format) if config else default_format
     handler.setFormatter(logging.Formatter(log_format))
     logger.addHandler(handler)
     return logger

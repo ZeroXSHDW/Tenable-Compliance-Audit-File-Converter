@@ -71,6 +71,21 @@ class TestSetupFieldAccuracyLogger(unittest.TestCase):
             self.assertIsInstance(logger, logging.Logger)
             self.assertGreater(len(logger.handlers), 0)
 
+    def test_setup_field_accuracy_logger_no_format_key(self) -> None:
+        """Test setup_field_accuracy_logger when config has logging but no format key."""
+        from execute_all_scripts import setup_field_accuracy_logger
+        
+        with tempfile.TemporaryDirectory() as tmp:
+            config = {
+                "logging": {"level": "INFO"},
+                # 'format' key is missing
+            }
+            
+            logger = setup_field_accuracy_logger(tmp, config)
+            
+            self.assertIsInstance(logger, logging.Logger)
+            self.assertGreater(len(logger.handlers), 0)
+
     def test_setup_field_accuracy_logger_default_config(self) -> None:
         """Test setup_field_accuracy_logger with default config."""
         from execute_all_scripts import setup_field_accuracy_logger
