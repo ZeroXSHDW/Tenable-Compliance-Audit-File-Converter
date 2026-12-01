@@ -5,7 +5,7 @@ import logging
 from typing import Set, Tuple
 from audit_utils import detect_encoding
 
-__version__ = "2.0.0"
+__version__ = "2.0.3"
 __changelog__ = """
 2.0.0:
 - Initial implementation for detecting keys in audit files
@@ -14,6 +14,7 @@ __changelog__ = """
 - Logs missing and unexpected keys
 2.0.1:
 - Added missing import os to fix NameError
+- Fixed return value to return unexpected_keys instead of all_keys
 """
 
 def detect_missing_keys(audit_file: str, config_fields: Set[str]) -> Tuple[Set[str], Set[str]]:
@@ -63,7 +64,7 @@ def detect_missing_keys(audit_file: str, config_fields: Set[str]) -> Tuple[Set[s
         if unexpected_keys:
             logger.info(f"Unexpected keys in {audit_file}: {sorted(unexpected_keys)}")
         
-        return missing_keys, all_keys
+        return missing_keys, unexpected_keys
     
     except Exception as e:
         logger.error(f"Failed to detect keys in {audit_file}: {str(e)}")

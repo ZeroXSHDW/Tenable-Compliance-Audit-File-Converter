@@ -8,7 +8,7 @@ import time
 from datetime import datetime
 from audit_utils import cached_config, setup_logger, validate_json_file
 
-__version__ = "2.0.1"
+__version__ = "2.0.3"
 __changelog__ = """
 2.0.0:
 - Initial implementation for generating status logs
@@ -22,6 +22,8 @@ __changelog__ = """
 - Fixed extract log path to include audit_logs subdirectory
 - Fixed variable shadowing bug in block count logging
 - Added proper handling for missing openpyxl dependency
+2.0.2:
+- Fixed config access to handle missing 'directories' and 'debug_dir' keys
 """
 
 def generate_status(output_dir: str, config: dict, logger: logging.Logger) -> None:
@@ -34,7 +36,9 @@ def generate_status(output_dir: str, config: dict, logger: logging.Logger) -> No
 
         json_files = glob.glob(os.path.join(output_dir, "extracted_data_*.json"))
         xlsx_files = glob.glob(os.path.join(output_dir, "extracted_*.xlsx"))
-        log_file = os.path.join(config['directories']['debug_dir'], "extract_parse_status_log.txt")
+        
+        debug_dir = config.get('directories', {}).get('debug_dir', 'debug')
+        log_file = os.path.join(debug_dir, "extract_parse_status_log.txt")
         
         os.makedirs(os.path.dirname(log_file), exist_ok=True)
         with open(log_file, 'a', encoding='utf-8') as f:
@@ -135,7 +139,7 @@ def main() -> None:
 
     try:
         config = cached_config()
-        debug_dir = config['directories']['debug_dir']
+        debug_dir = config.get('directories', {}).get('debug_dir', 'debug')
         os.makedirs(debug_dir, exist_ok=True)
         
         logger = setup_logger(

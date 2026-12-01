@@ -14,7 +14,7 @@ from audit_extract_helper import process_file
 from audit_parse_detector import detect_missing_keys
 from generate_status_log import generate_status
 
-__version__ = "2.1.1"
+__version__ = "2.1.3"
 __changelog__ = """
 2.0.0:
 - Initial implementation for executing all audit processing scripts
@@ -65,6 +65,15 @@ __changelog__ = """
 2.1.1:
 - Fixed parallel_processing default not being set when loading config
 - Removed residual CSV folder cleanup code
+2.1.2:
+- Added missing import for chardet and tqdm with graceful fallback
+- Fixed config access to handle missing 'output' and 'directories' keys
+- Fixed process_audit_file to initialize config['output'] before setting keys
+- Added proper handling for missing chardet and tqdm dependencies
+2.1.3:
+- Fixed process_audit_file to initialize config['output'] before setting keys
+- Fixed process_file xlsx_dir/html_dir access with safe dict.get()
+- Fixed generate_status_log config access with safe dict.get()
 """
 
 def setup_logging(debug_dir: str, config: Dict = None) -> logging.Logger:
@@ -212,6 +221,8 @@ def process_audit_file(audit_file: str, platform: str, output_dir: str, config: 
             return False
         
         # Process to XLSX and HTML
+        if 'output' not in config:
+            config['output'] = {}
         config['output']['xlsx_dir'] = xlsx_dir
         config['output']['html_dir'] = html_dir
         process_file(json_output, output_dir, config, logger)

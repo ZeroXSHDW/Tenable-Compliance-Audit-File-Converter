@@ -142,14 +142,31 @@ class TestMain(unittest.TestCase):
         import sys
         
         with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            
             # Mock sys.argv
             old_argv = sys.argv
             sys.argv = ["data_extract_to_json.py", str(FIXTURE), tmp]
             
             try:
                 # Create debug dir first
-                debug_dir = Path(tmp).parent / "debug"
+                debug_dir = tmp_path / "debug"
                 debug_dir.mkdir(exist_ok=True)
+                
+                # Create a config.json file that main() expects
+                config_path = Path.cwd() / "config.json"
+                original_config = None
+                if config_path.exists():
+                    with open(config_path, 'r') as f:
+                        original_config = f.read()
+                
+                config = {
+                    "directories": {"debug_dir": str(debug_dir)},
+                    "logging": {"level": "INFO", "format": "%(asctime)s - %(levelname)s - %(message)s"},
+                    "output": {"output_format": ["xlsx", "html"], "parallel_processing": True}
+                }
+                with open(config_path, 'w', encoding='utf-8') as f:
+                    json.dump(config, f, indent=4)
                 
                 main()
             except SystemExit:
@@ -157,6 +174,12 @@ class TestMain(unittest.TestCase):
                 pass
             finally:
                 sys.argv = old_argv
+                # Restore original config if it existed
+                if original_config is not None:
+                    with open(config_path, 'w') as f:
+                        f.write(original_config)
+                elif config_path.exists():
+                    config_path.unlink()
 
 
 if __name__ == "__main__":

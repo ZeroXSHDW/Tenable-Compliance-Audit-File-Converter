@@ -43,8 +43,10 @@ class TestCreateDefaultConfig(unittest.TestCase):
             self.assertIn("output", config)
             self.assertIn("logging", config)
             self.assertIn("preprocessing", config)
-            self.assertIn("fields", config.get("output", {}))
             self.assertIn("output_format", config.get("output", {}))
+            self.assertIn("parallel_processing", config.get("output", {}))
+            # fields is initialized later, not in default config
+            self.assertIn("key_fields", config.get("preprocessing", {}))
 
 
 class TestSetupFieldAccuracyLogger(unittest.TestCase):
@@ -101,10 +103,12 @@ class TestDetectFields(unittest.TestCase):
         
         result = detect_fields(str(FIXTURE), self.logger)
         
-        # Fixture has description, type, cmd, file
+        # Fixture has description, type, cmd, value, file
         self.assertIn("description", result)
         self.assertIn("type", result)
         self.assertIn("cmd", result)
+        self.assertIn("value", result)
+        self.assertIn("file", result)
 
 
 class TestUpdateConfigFields(unittest.TestCase):

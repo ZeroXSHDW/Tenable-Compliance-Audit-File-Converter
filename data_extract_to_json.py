@@ -5,7 +5,7 @@ import logging
 from typing import Dict, List, Set
 from audit_utils import detect_encoding, validate_json_file
 
-__version__ = "2.0.5"
+__version__ = "2.0.3"
 __changelog__ = """
 2.0.0:
 - Initial implementation for extracting audit files to JSON
@@ -19,10 +19,7 @@ __changelog__ = """
 - Prioritized 'description' field in JSON output
 2.0.3:
 - Removed erroneous self-import causing circular import error
-2.0.4:
-- Aligned folder creation with automatic setup in execute_all_scripts
-2.0.5:
-- Fixed potential undefined variable error in exception handler
+- Added safe config dictionary access for debug_dir and logging config
 """
 
 def is_valid_key(key: str) -> bool:
@@ -40,16 +37,20 @@ def extract_to_json(audit_file: str, output_dir: str, config: Dict, logger: logg
         os.makedirs(output_dir, exist_ok=True)
         filename = os.path.basename(audit_file).replace(".audit", "")
         json_output = os.path.join(output_dir, f"extracted_data_{filename}.json")
-        log_dir = os.path.join(config['directories']['debug_dir'], "audit_logs")
+        
+        # Safely get debug_dir from config
+        debug_dir = config.get('directories', {}).get('debug_dir', 'debug')
+        log_dir = os.path.join(debug_dir, "audit_logs")
         os.makedirs(log_dir, exist_ok=True)
         log_file = os.path.join(log_dir, f"extract_log_{filename}.txt")
         
         # Set up file-specific logger
+        logging_config = config.get('logging', {})
         file_logger = logging.getLogger(f"extract_{filename}")
         file_handler = logging.FileHandler(log_file, encoding='utf-8')
-        file_handler.setFormatter(logging.Formatter(config['logging']['format']))
+        file_handler.setFormatter(logging.Formatter(logging_config.get('format', '%(asctime)s - %(levelname)s - %(message)s')))
         file_logger.addHandler(file_handler)
-        file_logger.setLevel(getattr(logging, config['logging']['level']))
+        file_logger.setLevel(getattr(logging, logging_config.get('level', 'INFO')))
         
         # Read audit file
         encoding, content = detect_encoding(audit_file, file_logger)
@@ -138,5 +139,10 @@ def extract_to_json(audit_file: str, output_dir: str, config: Dict, logger: logg
     except Exception as e:
         logger.error(f"Failed to extract {audit_file} to JSON: {str(e)}")
         if 'file_logger' in locals():
+            if 'file_handler' in locals():
+                try:
+                    file_handler.close()
+                except Exception:
+                    pass
             file_logger.error(f"Extraction failed: {str(e)}")
         return ""

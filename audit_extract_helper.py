@@ -10,7 +10,7 @@ from openpyxl.utils import get_column_letter
 from typing import Dict, List
 from html import escape
 
-__version__ = "2.0.6"
+__version__ = "2.0.7"
 __changelog__ = """
 2.0.0:
 - Initial implementation for converting JSON to XLSX
@@ -34,27 +34,42 @@ __changelog__ = """
 2.0.6:
 - Fixed error handling in main() to initialize logger before try block
 - Removed redundant html import check (html is built-in)
+2.0.7:
+- Fixed ensure_dependencies to properly check output_formats list
+- Fixed config access to handle missing 'output' and 'directories' keys
+- Fixed xlsx_logger error handling in exception blocks
 """
 
-def setup_xlsx_conversion_logger(debug_dir: str, config: Dict) -> logging.Logger:
+def setup_xlsx_conversion_logger(debug_dir: str, config: Dict = None) -> logging.Logger:
     """Set up logger for XLSX conversions."""
     os.makedirs(debug_dir, exist_ok=True)
     log_file = os.path.join(debug_dir, "xlsx_conversion_log.txt")
     logger = logging.getLogger("xlsx_conversion")
     logger.setLevel(logging.INFO)
+    
+    # Use provided config or default format
+    if config and 'logging' in config:
+        log_format = config['logging'].get('format', '%(asctime)s - %(levelname)s - %(message)s')
+    else:
+        log_format = '%(asctime)s - %(levelname)s - %(message)s'
+    
     handler = logging.FileHandler(log_file, encoding='utf-8')
-    handler.setFormatter(logging.Formatter(config['logging']['format']))
+    handler.setFormatter(logging.Formatter(log_format))
     logger.addHandler(handler)
     return logger
 
-def ensure_dependencies(logger: logging.Logger, output_formats: List[str], parallel_processing: bool) -> None:
+def ensure_dependencies(logger: logging.Logger, output_formats: List[str], parallel_processing: bool = True) -> None:
     """Ensure required dependencies are installed."""
-    try:
-        import openpyxl
-    except ImportError:
-        logger.error("openpyxl is not installed. Install it using 'pip install openpyxl==3.1.3'")
-        raise
+    # Check if xlsx is in output_formats and openpyxl is needed
+    if "xlsx" in output_formats:
+        try:
+            import openpyxl
+        except ImportError:
+            logger.error("openpyxl is not installed. Install it using 'pip install openpyxl==3.1.3'")
+            raise
     # html is a built-in Python module, always available
+    if "html" in output_formats:
+        pass  # HTML is built-in, no extra dependency needed
 
 def write_xlsx(xlsx_file: str, fields: List[str], items: List[Dict], config: Dict, logger: logging.Logger) -> None:
     """Write items to an XLSX file with enhanced formatting."""
@@ -141,8 +156,12 @@ def write_html(html_file: str, fields: List[str], items: List[Dict], config: Dic
 
 def process_file(json_file: str, output_dir: str, config: Dict, logger: logging.Logger) -> None:
     """Process a JSON file to generate XLSX and HTML files."""
+    # Ensure config has required directories
+    debug_dir = config.get('directories', {}).get('debug_dir', 'debug')
+    os.makedirs(debug_dir, exist_ok=True)
+    
     # Initialize XLSX conversion logger early
-    xlsx_logger = setup_xlsx_conversion_logger(config['directories']['debug_dir'], config)
+    xlsx_logger = setup_xlsx_conversion_logger(debug_dir, config)
     
     try:
         # Validate input
@@ -152,14 +171,15 @@ def process_file(json_file: str, output_dir: str, config: Dict, logger: logging.
             return
         
         # Get platform-specific output directories
-        xlsx_dir = config['output'].get('xlsx_dir', os.path.join(output_dir, "xlsx"))
-        html_dir = config['output'].get('html_dir', os.path.join(output_dir, "html"))
+        output_config = config.get('output', {})
+        xlsx_dir = output_config.get('xlsx_dir', os.path.join(output_dir, "xlsx"))
+        html_dir = output_config.get('html_dir', os.path.join(output_dir, "html"))
         os.makedirs(xlsx_dir, exist_ok=True)
         os.makedirs(html_dir, exist_ok=True)
         
         # Ensure dependencies
-        output_formats = config.get('output', {}).get('output_format', ['xlsx'])
-        parallel_processing = config.get('output', {}).get('parallel_processing', True)
+        output_formats = output_config.get('output_format', ['xlsx'])
+        parallel_processing = output_config.get('parallel_processing', True)
         ensure_dependencies(logger, output_formats, parallel_processing)
         
         # Load JSON data
@@ -205,7 +225,10 @@ def process_file(json_file: str, output_dir: str, config: Dict, logger: logging.
         
     except Exception as e:
         logger.error(f"Failed to process {json_file}: {str(e)}")
-        xlsx_logger.error(f"Failed to process {json_file}: {str(e)}")
+        try:
+            xlsx_logger.error(f"Failed to process {json_file}: {str(e)}")
+        except Exception:
+            pass  # Logger may not be properly initialized
         raise
 
 def main() -> None:

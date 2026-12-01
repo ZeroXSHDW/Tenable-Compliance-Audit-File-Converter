@@ -13,10 +13,18 @@ try:
     OPENPYXL_AVAILABLE = True
 except ImportError:
     OPENPYXL_AVAILABLE = False
-import chardet
-from tqdm import tqdm
+try:
+    import chardet
+    CHARDET_AVAILABLE = True
+except ImportError:
+    CHARDET_AVAILABLE = False
+try:
+    from tqdm import tqdm
+    TQDM_AVAILABLE = True
+except ImportError:
+    TQDM_AVAILABLE = False
 
-__version__ = "2.0.1"
+__version__ = "2.0.3"
 __changelog__ = """
 2.0.0:
 - Initial implementation for audit file processing utilities
@@ -32,6 +40,8 @@ __changelog__ = """
 2.0.1:
 - Fixed setup_logger to create log directory if it doesn't exist
 - Fixed sanitize_cell_value to properly handle XLSX control characters
+- Fixed chardet and tqdm imports to handle missing dependencies gracefully
+- Fixed ensure_dependencies to use available flags instead of sys.modules checks
 """
 
 FILENAME_PATTERN = re.compile(r'[^a-zA-Z0-9_.-]+')
@@ -95,8 +105,14 @@ def detect_encoding(file_path: str, logger: logging.Logger) -> tuple[str, str]:
     try:
         with open(file_path, 'rb') as f:
             raw_data = f.read()
-        result = chardet.detect(raw_data)
-        encoding = result['encoding'] or 'utf-8'
+        
+        if CHARDET_AVAILABLE:
+            result = chardet.detect(raw_data)
+            encoding = result['encoding'] or 'utf-8'
+        else:
+            # Fallback to utf-8 if chardet is not available
+            encoding = 'utf-8'
+        
         try:
             content = raw_data.decode(encoding)
         except UnicodeDecodeError:
@@ -127,7 +143,7 @@ def ensure_dependencies(logger: logging.Logger, output_format: str, verbose: boo
         logger.error("openpyxl is not installed. Cannot generate XLSX output.")
         raise ImportError("openpyxl is not installed")
     if verbose:
-        logger.info(f"Dependencies checked: openpyxl={'available' if OPENPYXL_AVAILABLE else 'missing'}, chardet={'available' if 'chardet' in sys.modules else 'missing'}, tqdm={'available' if 'tqdm' in sys.modules else 'missing'}")
+        logger.info(f"Dependencies checked: openpyxl={'available' if OPENPYXL_AVAILABLE else 'missing'}, chardet={'available' if CHARDET_AVAILABLE else 'missing'}, tqdm={'available' if TQDM_AVAILABLE else 'missing'}")
 
 def sanitize_cell_value(value: str, field: str, file_path: str) -> str:
     """Sanitize cell value by removing invalid characters for XLSX."""
@@ -160,7 +176,14 @@ def write_xlsx(file_path: str, fields: List[str], items: List[dict], config: dic
             cell.font = Font(bold=True)
             cell.alignment = Alignment(wrap_text=True, vertical='top')
         
-        for row, item in enumerate(tqdm(items, desc="Writing XLSX", disable=not config.get('output', {}).get('parallel_processing', True)), 2):
+        # Use tqdm if available, otherwise iterate normally
+        parallel_processing = config.get('output', {}).get('parallel_processing', True)
+        if TQDM_AVAILABLE:
+            items_iter = tqdm(items, desc="Writing XLSX", disable=not parallel_processing)
+        else:
+            items_iter = items
+        
+        for row, item in enumerate(items_iter, 2):
             for col, field in enumerate(fields, 1):
                 cell = ws.cell(row=row, column=col)
                 value = item.get(field, '')

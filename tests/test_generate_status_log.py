@@ -23,21 +23,29 @@ class TestGenerateStatus(unittest.TestCase):
         from generate_status_log import generate_status
         
         with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            
             # Create test JSON and XLSX files
             json_data = [{"description": "test", "type": "TEST"}]
-            json_path = Path(tmp) / "extracted_data_test.json"
+            json_path = tmp_path / "extracted_data_test.json"
             with open(json_path, 'w', encoding='utf-8') as f:
                 json.dump(json_data, f)
             
             config = {
-                "directories": {"debug_dir": str(Path(tmp) / "debug")},
+                "directories": {"debug_dir": str(tmp_path / "debug")},
             }
             
             generate_status(tmp, config, self.logger)
             
             # Check status log was created
-            log_file = Path(tmp).parent / "debug" / "extract_parse_status_log.txt"
-            # The log file should exist in debug dir relative to where generate_status runs
+            log_file = tmp_path / "debug" / "extract_parse_status_log.txt"
+            self.assertTrue(log_file.exists(), f"Status log file should exist at {log_file}")
+            
+            # Verify log content
+            with open(log_file, 'r', encoding='utf-8') as f:
+                content = f.read()
+            self.assertIn("JSON Files Found: 1", content)
+            self.assertIn("INFO - JSON file", content)
 
 
 class TestMain(unittest.TestCase):
@@ -45,17 +53,29 @@ class TestMain(unittest.TestCase):
 
     def test_main_with_output_dir(self) -> None:
         """Test main function with valid output directory."""
-        from generate_status_log import main
+        from generate_status_log import generate_status
         
         with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            
             # Create test JSON file
-            json_path = Path(tmp) / "extracted_data_test.json"
+            json_path = tmp_path / "extracted_data_test.json"
             with open(json_path, 'w', encoding='utf-8') as f:
                 json.dump([{"description": "test"}], f)
             
-            # Note: main() uses cached_config() which reads config.json
-            # This test just verifies no immediate errors
-            # In a real test environment with config.json, this would work
+            config = {
+                "directories": {"debug_dir": str(tmp_path / "debug")},
+            }
+            
+            logger = logging.getLogger("test_status_main")
+            logger.addHandler(logging.NullHandler())
+            
+            # This should not raise
+            generate_status(tmp, config, logger)
+            
+            # Verify status log was created
+            log_file = tmp_path / "debug" / "extract_parse_status_log.txt"
+            self.assertTrue(log_file.exists())
 
 
 if __name__ == "__main__":
