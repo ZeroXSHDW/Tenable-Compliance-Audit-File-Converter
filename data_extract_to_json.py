@@ -7,7 +7,7 @@ import argparse
 from typing import Dict, List, Set
 from audit_utils import detect_encoding, validate_json_file
 
-__version__ = "2.0.4"
+__version__ = "2.0.5"
 __changelog__ = """
 2.0.0:
 - Initial implementation for extracting audit files to JSON
@@ -26,6 +26,8 @@ __changelog__ = """
 - Fixed multi-line value continuation to handle indented lines (raw_line indentation)
 - Reset current_key on block start/end to prevent values leaking between blocks
 - Guarded quoted continuation against single-character lines
+2.0.5:
+- Fixed quoted value continuation to strip surrounding quotes from key-value pairs
 """
 
 def is_valid_key(key: str) -> bool:
@@ -110,7 +112,11 @@ def extract_to_json(audit_file: str, output_dir: str, config: Dict, logger: logg
                 if kv_match:
                     key, value = kv_match.groups()
                     if is_valid_key(key):
-                        current_item[key] = value.strip()
+                        value = value.strip()
+                        # Strip surrounding quotes if present (for quoted values)
+                        if value.startswith('"') and value.endswith('"') and len(value) >= 2:
+                            value = value[1:-1]
+                        current_item[key] = value
                         current_key = key
                     continue
                 

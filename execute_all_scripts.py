@@ -14,7 +14,7 @@ from audit_extract_helper import process_file
 from audit_parse_detector import detect_audit_fields
 from generate_status_log import generate_status
 
-__version__ = "2.1.4"
+__version__ = "2.1.5"
 __changelog__ = """
 2.0.0:
 - Initial implementation for executing all audit processing scripts
@@ -78,6 +78,9 @@ __changelog__ = """
 - Fixed import of openpyxl in audit_extract_helper.py to use graceful try/except handling
 - Added OPENPYXL_AVAILABLE flag for dependency checking
 - Added openpyxl availability check in write_xlsx function
+2.1.5:
+- Fixed compute_field_statistics to support both portal_audits and flat layouts
+- Fixed quoted value continuation to strip surrounding quotes in key-value pairs
 """
 
 def setup_logging(debug_dir: str, config: Dict = None) -> logging.Logger:
@@ -272,12 +275,15 @@ def compute_field_statistics(audit_dir: str, config: Dict, logger: logging.Logge
     expected_fields = set(config.get('preprocessing', {}).get('key_fields', []))
     
     portal_audits_dir = os.path.join(audit_dir, "portal_audits")
-    if not os.path.isdir(portal_audits_dir):
-        logger.warning(f"No portal_audits directory found in {audit_dir}")
-        return stats
     
-    for platform in sorted(os.listdir(portal_audits_dir)):
-        platform_dir = os.path.join(portal_audits_dir, platform)
+    # Handle both layouts: portal_audits/<platform> and flat <platform>
+    if os.path.isdir(portal_audits_dir):
+        platforms_root = portal_audits_dir
+    else:
+        platforms_root = audit_dir
+    
+    for platform in sorted(os.listdir(platforms_root)):
+        platform_dir = os.path.join(platforms_root, platform)
         if not os.path.isdir(platform_dir):
             continue
         
@@ -328,7 +334,7 @@ def compute_field_statistics(audit_dir: str, config: Dict, logger: logging.Logge
     
     return stats
 
-def compute_xlsx_statistics(output_dir: str, logger: logging.Logger, field_logger: logging.Logger) -> Dict:
+def compute_xlsx_statistics(output_dir: str, logger: logging.Logger, field_logger: logging.Logger, debug_dir: str = None) -> Dict:
     """Compute statistics on XLSX conversions."""
     stats = {
         "total_files": 0,
@@ -343,7 +349,13 @@ def compute_xlsx_statistics(output_dir: str, logger: logging.Logger, field_logge
     if not os.path.isdir(xlsx_base_dir):
         return stats
     
-    log_file = os.path.join(os.path.dirname(output_dir), "debug", "xlsx_conversion_log.txt")
+    # Use config debug_dir if available, otherwise fall back to computed path
+    if debug_dir is None:
+        debug_dir = os.path.join(os.path.dirname(output_dir), "debug")
+    if not os.path.isdir(debug_dir):
+        debug_dir = os.path.join(os.getcwd(), "debug")
+    
+    log_file = os.path.join(debug_dir, "xlsx_conversion_log.txt")
     if not os.path.isfile(log_file):
         return stats
     
@@ -490,7 +502,7 @@ def execute_all(audit_dir: str, output_dir: str, config: Dict, logger: logging.L
         
         # Compute and log statistics
         field_stats = compute_field_statistics(audit_dir, config, logger, field_logger)
-        xlsx_stats = compute_xlsx_statistics(output_dir, logger, field_logger)
+        xlsx_stats = compute_xlsx_statistics(output_dir, logger, field_logger, config.get('directories', {}).get('debug_dir'))
         
         print(f"Processing complete: {processed_files} files processed, {failed_files} failures")
         logger.info(f"Processing complete: {processed_files} files processed, {failed_files} failures")
