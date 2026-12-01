@@ -258,6 +258,9 @@ def main() -> None:
     }
     logger = logging.getLogger("audit_extract_helper")
     logger.setLevel(logging.INFO)
+    # Clear any existing handlers to avoid duplicates
+    logger.handlers.clear()
+    os.makedirs(config['directories']['debug_dir'], exist_ok=True)
     handler = logging.FileHandler(os.path.join(config['directories']['debug_dir'], "extract_helper_main_log.txt"))
     handler.setFormatter(logging.Formatter(config['logging']['format']))
     logger.addHandler(handler)

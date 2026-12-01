@@ -85,7 +85,16 @@ def setup_logging(debug_dir: str, config: Dict = None) -> logging.Logger:
     os.makedirs(debug_dir, exist_ok=True)
     log_file = os.path.join(debug_dir, "execute_all_log.txt")
     config = config or {"logging": {"level": "INFO", "format": "%(asctime)s - %(levelname)s - %(message)s"}}
-    return setup_logger("execute_all", log_file, config)
+    logger = logging.getLogger("execute_all")
+    logger.setLevel(getattr(logging, config.get('logging', {}).get('level', 'INFO')))
+    if not logger.handlers:
+        handler = logging.FileHandler(log_file, encoding='utf-8')
+        handler.setFormatter(logging.Formatter(config.get('logging', {}).get('format', '%(asctime)s - %(levelname)s - %(message)s')))
+        logger.addHandler(handler)
+        console_handler = logging.StreamHandler(sys.stdout)
+        console_handler.setFormatter(logging.Formatter('%(levelname)s: %(message)s'))
+        logger.addHandler(console_handler)
+    return logger
 
 def setup_field_accuracy_logger(debug_dir: str, config: Dict = None) -> logging.Logger:
     """Set up logger for field accuracy."""
@@ -93,6 +102,8 @@ def setup_field_accuracy_logger(debug_dir: str, config: Dict = None) -> logging.
     log_file = os.path.join(debug_dir, "field_accuracy_log.txt")
     logger = logging.getLogger("field_accuracy")
     logger.setLevel(logging.INFO)
+    # Clear existing handlers to avoid duplicates if called multiple times
+    logger.handlers.clear()
     handler = logging.FileHandler(log_file, encoding='utf-8')
     default_format = "%(asctime)s - %(levelname)s - %(message)s"
     log_format = config['logging']['format'] if config and 'logging' in config else default_format

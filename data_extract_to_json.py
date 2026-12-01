@@ -53,6 +53,8 @@ def extract_to_json(audit_file: str, output_dir: str, config: Dict, logger: logg
         # Set up file-specific logger
         logging_config = config.get('logging', {})
         file_logger = logging.getLogger(f"extract_{filename}")
+        # Clear any existing handlers to avoid using stale FileHandlers from previous runs
+        file_logger.handlers.clear()
         file_handler = logging.FileHandler(log_file, encoding='utf-8')
         file_handler.setFormatter(logging.Formatter(logging_config.get('format', '%(asctime)s - %(levelname)s - %(message)s')))
         file_logger.addHandler(file_handler)
