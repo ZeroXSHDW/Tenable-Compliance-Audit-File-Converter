@@ -7,7 +7,7 @@ import argparse
 from typing import Dict, List, Set
 from audit_utils import detect_encoding, validate_json_file
 
-__version__ = "2.0.3"
+__version__ = "2.0.4"
 __changelog__ = """
 2.0.0:
 - Initial implementation for extracting audit files to JSON
@@ -22,6 +22,10 @@ __changelog__ = """
 2.0.3:
 - Removed erroneous self-import causing circular import error
 - Added safe config dictionary access for debug_dir and logging config
+2.0.4:
+- Fixed multi-line value continuation to handle indented lines (raw_line indentation)
+- Reset current_key on block start/end to prevent values leaking between blocks
+- Guarded quoted continuation against single-character lines
 """
 
 def is_valid_key(key: str) -> bool:
@@ -73,8 +77,8 @@ def extract_to_json(audit_file: str, output_dir: str, config: Dict, logger: logg
         block_counts = {"custom_item": 0, "item": 0, "variable": 0}
         
         lines = content.splitlines()
-        for line in lines:
-            line = line.strip()
+        for raw_line in lines:
+            line = raw_line.strip()
             if not line or line.startswith('#'):
                 continue
             
@@ -87,6 +91,7 @@ def extract_to_json(audit_file: str, output_dir: str, config: Dict, logger: logg
                 in_block = True
                 block_type = block_match.group(1)
                 current_item = {}
+                current_key = ""
                 continue
             
             # End of a block
@@ -96,6 +101,7 @@ def extract_to_json(audit_file: str, output_dir: str, config: Dict, logger: logg
                     block_counts[block_type] += 1
                 in_block = False
                 current_item = {}
+                current_key = ""
                 continue
             
             # Key-value pair
@@ -108,9 +114,19 @@ def extract_to_json(audit_file: str, output_dir: str, config: Dict, logger: logg
                         current_key = key
                     continue
                 
-                # Multi-line value continuation
-                if current_key and line.startswith('"') and line.endswith('"'):
-                    current_item[current_key] += " " + line.strip('"')
+                if not current_key:
+                    continue
+                
+                # Multi-line value continuation (quoted strings)
+                if line.startswith('"') and line.endswith('"') and len(line) >= 2:
+                    current_item[current_key] += " " + line[1:-1]
+                    continue
+                
+                # Multi-line value continuation (indented lines).
+                # An indented line that is not a key-value pair continues the
+                # previous key's value.
+                if raw_line[:1].isspace():
+                    current_item[current_key] += " " + line
                     continue
         
         # Append last item if exists

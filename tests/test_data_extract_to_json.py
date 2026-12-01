@@ -292,8 +292,179 @@ class TestExtractToJsonExceptionHandler(unittest.TestCase):
             self.assertEqual(result, "")
 
 
-if __name__ == "__main__":
-    unittest.main()
+class TestMultiLineValueHandling(unittest.TestCase):
+    """Tests for multi-line value continuation in extract_to_json."""
+
+    def setUp(self):
+        """Set up test fixtures."""
+        self.logger = logging.getLogger("test_multiline")
+        self.logger.addHandler(logging.NullHandler())
+
+    def test_multiline_indented_continuation(self) -> None:
+        """Test that indented continuation lines are appended to the previous key."""
+        from data_extract_to_json import extract_to_json
+
+        with tempfile.TemporaryDirectory() as tmp:
+            audit_path = Path(tmp) / "multiline.audit"
+            audit_content = """<custom_item>
+description: Multi line description
+type: CHECK
+solution: Step one
+    Step two
+    Step three
+</custom_item>
+"""
+            with open(audit_path, 'w', encoding='utf-8') as f:
+                f.write(audit_content)
+
+            config = {
+                "directories": {"debug_dir": tmp},
+                "logging": {"level": "INFO", "format": "%(message)s"},
+                "fields": ["description", "type", "solution"],
+            }
+
+            json_path = extract_to_json(str(audit_path), tmp, config, self.logger)
+            self.assertTrue(Path(json_path).is_file())
+
+            with open(json_path, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+
+            self.assertEqual(len(data), 1)
+            self.assertEqual(data[0]['solution'], 'Step one Step two Step three')
+
+    def test_multiline_quoted_continuation(self) -> None:
+        """Test that quoted continuation lines are appended without quotes."""
+        from data_extract_to_json import extract_to_json
+
+        with tempfile.TemporaryDirectory() as tmp:
+            audit_path = Path(tmp) / "quoted.audit"
+            audit_content = '''<custom_item>
+description: "Quoted description"
+type: CHECK
+solution: "First part"
+"Second part"
+</custom_item>
+'''
+            with open(audit_path, 'w', encoding='utf-8') as f:
+                f.write(audit_content)
+
+            config = {
+                "directories": {"debug_dir": tmp},
+                "logging": {"level": "INFO", "format": "%(message)s"},
+                "fields": ["description", "type", "solution"],
+            }
+
+            json_path = extract_to_json(str(audit_path), tmp, config, self.logger)
+            self.assertTrue(Path(json_path).is_file())
+
+            with open(json_path, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+
+            self.assertEqual(len(data), 1)
+            self.assertEqual(data[0]['description'], 'Quoted description')
+            self.assertEqual(data[0]['solution'], 'First part Second part')
+
+    def test_multiline_does_not_leak_across_blocks(self) -> None:
+        """Test that continuation lines do not leak values between blocks."""
+        from data_extract_to_json import extract_to_json
+
+        with tempfile.TemporaryDirectory() as tmp:
+            audit_path = Path(tmp) / "leak.audit"
+            audit_content = """<item>
+description: First item
+type: TYPE_A
+</item>
+
+<item>
+type: TYPE_B
+description: Second item
+</item>
+"""
+            with open(audit_path, 'w', encoding='utf-8') as f:
+                f.write(audit_content)
+
+            config = {
+                "directories": {"debug_dir": tmp},
+                "logging": {"level": "INFO", "format": "%(message)s"},
+                "fields": ["description", "type"],
+            }
+
+            json_path = extract_to_json(str(audit_path), tmp, config, self.logger)
+            self.assertTrue(Path(json_path).is_file())
+
+            with open(json_path, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+
+            self.assertEqual(len(data), 2)
+            self.assertEqual(data[0]['type'], 'TYPE_A')
+            self.assertEqual(data[1]['type'], 'TYPE_B')
+            self.assertNotIn('TYPE_A', data[1]['description'])
+            self.assertNotIn('TYPE_B', data[0]['description'])
+
+    def test_comment_lines_ignored_in_blocks(self) -> None:
+        """Test that comment lines inside blocks are ignored."""
+        from data_extract_to_json import extract_to_json
+
+        with tempfile.TemporaryDirectory() as tmp:
+            audit_path = Path(tmp) / "comments.audit"
+            audit_content = """<item>
+description: Item with comments
+# This is a comment that should be ignored
+type: CHECK
+</item>
+"""
+            with open(audit_path, 'w', encoding='utf-8') as f:
+                f.write(audit_content)
+
+            config = {
+                "directories": {"debug_dir": tmp},
+                "logging": {"level": "INFO", "format": "%(message)s"},
+                "fields": ["description", "type"],
+            }
+
+            json_path = extract_to_json(str(audit_path), tmp, config, self.logger)
+            self.assertTrue(Path(json_path).is_file())
+
+            with open(json_path, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+
+            self.assertEqual(len(data), 1)
+            self.assertNotIn('#', data[0]['description'])
+
+    def test_variable_blocks_supported(self) -> None:
+        """Test that variable blocks are parsed."""
+        from data_extract_to_json import extract_to_json
+
+        with tempfile.TemporaryDirectory() as tmp:
+            audit_path = Path(tmp) / "variable.audit"
+            audit_content = """<variable>
+variable_name: my_variable
+default_value: my_default
+</variable>
+
+<item>
+description: Regular item
+type: CHECK
+</item>
+"""
+            with open(audit_path, 'w', encoding='utf-8') as f:
+                f.write(audit_content)
+
+            config = {
+                "directories": {"debug_dir": tmp},
+                "logging": {"level": "INFO", "format": "%(message)s"},
+                "fields": [],
+            }
+
+            json_path = extract_to_json(str(audit_path), tmp, config, self.logger)
+            self.assertTrue(Path(json_path).is_file())
+
+            with open(json_path, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+
+            # Variable has no description, so it is filtered out; item remains
+            self.assertEqual(len(data), 1)
+            self.assertEqual(data[0]['description'], 'Regular item')
 
 
 if __name__ == "__main__":

@@ -8,12 +8,6 @@ import hashlib
 from typing import List, Set
 from datetime import datetime
 try:
-    import openpyxl
-    from openpyxl.styles import Alignment, Font
-    OPENPYXL_AVAILABLE = True
-except ImportError:
-    OPENPYXL_AVAILABLE = False
-try:
     import chardet
     CHARDET_AVAILABLE = True
 except ImportError:
@@ -24,7 +18,7 @@ try:
 except ImportError:
     TQDM_AVAILABLE = False
 
-__version__ = "2.0.3"
+__version__ = "2.0.4"
 __changelog__ = """
 2.0.0:
 - Initial implementation for audit file processing utilities
@@ -42,9 +36,18 @@ __changelog__ = """
 - Fixed sanitize_cell_value to properly handle XLSX control characters
 - Fixed chardet and tqdm imports to handle missing dependencies gracefully
 - Fixed ensure_dependencies to use available flags instead of sys.modules checks
+2.0.4:
+- Removed duplicate write_xlsx function (moved to audit_extract_helper.py)
+- Removed openpyxl import from module level (only in audit_extract_helper)
+- Added module-level logger for consistent logging
+- Changed sanitize_cell_value logging from INFO to DEBUG to reduce log noise
+- Fixed get_config_checksum, cached_config, verify_config_unchanged to use module-level logger
 """
 
 FILENAME_PATTERN = re.compile(r'[^a-zA-Z0-9_.-]+')
+
+# Module-level logger
+logger = logging.getLogger('audit_utils')
 
 def setup_logger(name: str, log_file: str, config: dict) -> logging.Logger:
     """Set up a logger with file and console output."""
@@ -72,13 +75,12 @@ def get_config_checksum(config_path: str) -> str:
         with open(config_path, 'rb') as f:
             return hashlib.sha256(f.read()).hexdigest()
     except Exception as e:
-        logging.getLogger('audit_utils').error(f"Failed to calculate checksum for {config_path}: {str(e)}")
+        logger.error(f"Failed to calculate checksum for {config_path}: {str(e)}")
         return ""
 
 def cached_config(config_path: str = "config.json") -> dict:
     """Load and cache the configuration file, using a temporary copy."""
     temp_config_path = "config_temp.json"
-    logger = logging.getLogger('audit_utils')
     original_checksum = get_config_checksum(config_path)
     logger.info(f"Original config checksum: {original_checksum}")
     
@@ -93,7 +95,6 @@ def cached_config(config_path: str = "config.json") -> dict:
 
 def verify_config_unchanged(config_path: str, original_checksum: str) -> None:
     """Verify config file was not modified."""
-    logger = logging.getLogger('audit_utils')
     current_checksum = get_config_checksum(config_path)
     if current_checksum != original_checksum:
         logger.warning(f"Config file {config_path} modified! Original checksum: {original_checksum}, Current: {current_checksum}")
@@ -139,66 +140,11 @@ def update_config_tags(tags: Set[str], config: dict, logger: logging.Logger) -> 
 
 def sanitize_cell_value(value: str, field: str, file_path: str) -> str:
     """Sanitize cell value by removing invalid characters for XLSX."""
-    logger = logging.getLogger('audit_utils')
     if not isinstance(value, str):
         value = str(value)
     # XLSX doesn't allow null bytes or most control characters (except tab, newline, return)
     # Replace invalid characters with a placeholder
     sanitized = re.sub(r'[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]', '[INVALID_CHAR]', value)
     if sanitized != value:
-        logger.info(f"Sanitized cell value in {file_path}, field '{field}': {value[:50]}... to {sanitized[:50]}...")
-    else:
-        logger.info(f"No sanitization needed for {file_path}, field '{field}'")
+        logger.debug(f"Sanitized cell value in {file_path}, field '{field}': {value[:50]}... to {sanitized[:50]}...")
     return sanitized
-
-def write_xlsx(file_path: str, fields: List[str], items: List[dict], config: dict, logger: logging.Logger) -> None:
-    """Write items to an XLSX file with styling and sanitization."""
-    if not OPENPYXL_AVAILABLE:
-        logger.error("openpyxl is not installed, cannot write XLSX")
-        raise ImportError("openpyxl is not installed")
-    
-    try:
-        wb = openpyxl.Workbook()
-        ws = wb.active
-        ws.title = "Audit Data"
-        
-        for col, field in enumerate(fields, 1):
-            cell = ws.cell(row=1, column=col)
-            cell.value = field
-            cell.font = Font(bold=True)
-            cell.alignment = Alignment(wrap_text=True, vertical='top')
-        
-        # Use tqdm if available, otherwise iterate normally
-        parallel_processing = config.get('output', {}).get('parallel_processing', True)
-        if TQDM_AVAILABLE:
-            items_iter = tqdm(items, desc="Writing XLSX", disable=not parallel_processing)
-        else:
-            items_iter = items
-        
-        for row, item in enumerate(items_iter, 2):
-            for col, field in enumerate(fields, 1):
-                cell = ws.cell(row=row, column=col)
-                value = item.get(field, '')
-                cell.value = sanitize_cell_value(value, field, file_path)
-                cell.alignment = Alignment(wrap_text=True, vertical='top')
-        
-        for col in ws.columns:
-            max_length = 0
-            column = col[0].column_letter
-            for cell in col:
-                try:
-                    if cell.value is not None and len(str(cell.value)) > max_length:
-                        max_length = len(str(cell.value))
-                except (TypeError, ValueError, AttributeError):
-                    continue
-            adjusted_width = min(max_length + 2, 100)
-            ws.column_dimensions[column].width = adjusted_width
-        
-        for row in ws.rows:
-            ws.row_dimensions[row[0].row].height = 15
-        
-        wb.save(file_path)
-        logger.debug(f"XLSX file saved: {file_path}")
-    except Exception as e:
-        logger.error(f"Failed to write XLSX {file_path}: {str(e)}")
-        raise
