@@ -148,15 +148,12 @@ def extract_to_json(audit_file: str, output_dir: str, config: Dict, logger: logg
         return json_output
     
     except Exception as e:
-        logger.error(f"Failed to extract {audit_file} to JSON: {str(e)}")
-        if 'file_logger' in locals():
-            if 'file_handler' in locals():
-                try:
-                    file_handler.close()
-                except Exception:
-                    pass
+        # Use file_logger if it exists, otherwise fall back to logger
+        log_target = file_logger if 'file_logger' in locals() else logger
+        log_target.error(f"Failed to extract {audit_file} to JSON: {str(e)}")
+        if 'file_handler' in locals():
             try:
-                file_logger.error(f"Extraction failed: {str(e)}")
+                file_handler.close()
             except Exception:
                 pass
         return ""

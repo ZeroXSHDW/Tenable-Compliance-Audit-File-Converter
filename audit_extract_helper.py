@@ -15,6 +15,8 @@ try:
 except ImportError:
     OPENPYXL_AVAILABLE = False
 
+from audit_utils import sanitize_cell_value
+
 __version__ = "2.0.8"
 __changelog__ = """
 2.0.0:
@@ -109,7 +111,7 @@ def write_xlsx(xlsx_file: str, fields: List[str], items: List[Dict], config: Dic
         for row_idx, item in enumerate(items, start=2):
             for col_idx, field in enumerate(fields, start=1):
                 cell = ws.cell(row=row_idx, column=col_idx)
-                cell.value = item.get(field, "")
+                cell.value = sanitize_cell_value(str(item.get(field, "")), field, xlsx_file)
                 cell.border = thin_border
                 cell.alignment = wrap_alignment
                 # Apply alternating row colors

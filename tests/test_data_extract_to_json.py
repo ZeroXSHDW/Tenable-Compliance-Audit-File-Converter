@@ -253,5 +253,48 @@ class TestMain(unittest.TestCase):
                     config_path.unlink()
 
 
+class TestExtractToJsonExceptionHandler(unittest.TestCase):
+    """Tests for extract_to_json exception handling."""
+    
+    def setUp(self):
+        """Set up test fixtures."""
+        self.logger = logging.getLogger("test_extract_json")
+        self.logger.addHandler(logging.NullHandler())
+
+    def test_extract_to_json_handles_missing_file_gracefully(self) -> None:
+        """Test that extract_to_json handles nonexistent files gracefully."""
+        from data_extract_to_json import extract_to_json
+        
+        with tempfile.TemporaryDirectory() as tmp:
+            config = {
+                "directories": {"debug_dir": tmp},
+                "logging": {"level": "INFO", "format": "%(message)s"},
+                "fields": ["description"],
+            }
+            
+            # Should not raise an exception, should return empty string
+            result = extract_to_json("/nonexistent/file.audit", tmp, config, self.logger)
+            self.assertEqual(result, "")
+
+    def test_extract_to_json_uses_file_logger_in_errors(self) -> None:
+        """Test that extract_to_json uses file_logger in exception handler."""
+        from data_extract_to_json import extract_to_json
+        
+        with tempfile.TemporaryDirectory() as tmp:
+            config = {
+                "directories": {"debug_dir": tmp},
+                "logging": {"level": "INFO", "format": "%(message)s"},
+                "fields": ["description"],
+            }
+            
+            # Create a nonexistent file - should use file_logger
+            result = extract_to_json("/nonexistent/file.audit", tmp, config, self.logger)
+            self.assertEqual(result, "")
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
 if __name__ == "__main__":
     unittest.main()

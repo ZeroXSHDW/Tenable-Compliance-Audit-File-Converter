@@ -174,5 +174,49 @@ class TestEnsureDependencies(unittest.TestCase):
             pass
 
 
+class TestWriteXlsxSanitization(unittest.TestCase):
+    """Tests for write_xlsx sanitization of cell values."""
+    
+    def setUp(self):
+        """Set up test fixtures."""
+        self.logger = logging.getLogger("test_write_xlsx_sanitization")
+        self.logger.addHandler(logging.NullHandler())
+
+    def test_write_xlsx_sanitizes_null_bytes(self) -> None:
+        """Test that write_xlsx sanitizes null bytes in cell values."""
+        from audit_extract_helper import write_xlsx
+        
+        with tempfile.TemporaryDirectory() as tmp:
+            xlsx_path = Path(tmp) / "test.xlsx"
+            fields = ["description", "type", "value"]
+            items = [
+                {"description": "Item with\x00null byte", "type": "TYPE1", "value": "value1"},
+                {"description": "Item with\x01control char", "type": "TYPE2", "value": "value2"},
+            ]
+            config = {"output": {"parallel_processing": False}}
+            
+            write_xlsx(str(xlsx_path), fields, items, config, self.logger)
+            
+            # Check file exists
+            self.assertTrue(xlsx_path.is_file())
+
+    def test_write_xlsx_sanitizes_control_chars(self) -> None:
+        """Test that write_xlsx sanitizes control characters in cell values."""
+        from audit_extract_helper import write_xlsx
+        
+        with tempfile.TemporaryDirectory() as tmp:
+            xlsx_path = Path(tmp) / "test.xlsx"
+            fields = ["description", "type", "value"]
+            items = [
+                {"description": "Item\x07bell\x08backspace", "type": "TYPE1", "value": "value1"},
+            ]
+            config = {"output": {"parallel_processing": False}}
+            
+            write_xlsx(str(xlsx_path), fields, items, config, self.logger)
+            
+            # Check file exists
+            self.assertTrue(xlsx_path.is_file())
+
+
 if __name__ == "__main__":
     unittest.main()

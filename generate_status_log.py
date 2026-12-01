@@ -43,8 +43,12 @@ def generate_status(output_dir: str, config: dict, logger: logging.Logger) -> No
         xlsx_files = glob.glob(os.path.join(output_dir, "**", "extracted_*.xlsx"), recursive=True)
         
         debug_dir = config.get('directories', {}).get('debug_dir', 'debug')
+        # Ensure debug_dir has a default if not set
+        if not debug_dir:
+            debug_dir = 'debug'
         log_file = os.path.join(debug_dir, "extract_parse_status_log.txt")
         
+        # Ensure the directory exists
         os.makedirs(os.path.dirname(log_file), exist_ok=True)
         with open(log_file, 'a', encoding='utf-8') as f:
             f.write(f"\n# Status Log ({datetime.now().strftime('%Y-%m-%d %H:%M:%S')})\n")
