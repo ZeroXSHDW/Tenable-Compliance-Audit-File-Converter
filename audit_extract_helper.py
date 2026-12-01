@@ -52,6 +52,9 @@ def setup_xlsx_conversion_logger(debug_dir: str, config: Dict = None) -> logging
     logger = logging.getLogger("xlsx_conversion")
     logger.setLevel(logging.INFO)
     
+    # Clear existing handlers to avoid duplicates on re-initialization
+    logger.handlers.clear()
+    
     # Use provided config or default format
     if config and 'logging' in config:
         log_format = config['logging'].get('format', '%(asctime)s - %(levelname)s - %(message)s')
@@ -188,6 +191,9 @@ def process_file(json_file: str, output_dir: str, config: Dict, logger: logging.
         
         # Ensure dependencies
         output_formats = output_config.get('output_format', ['xlsx'])
+        # Ensure output_formats is a list
+        if isinstance(output_formats, str):
+            output_formats = [output_formats]
         parallel_processing = output_config.get('parallel_processing', True)
         ensure_dependencies(logger, output_formats, parallel_processing)
         

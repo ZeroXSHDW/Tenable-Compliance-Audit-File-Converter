@@ -137,14 +137,6 @@ def update_config_tags(tags: Set[str], config: dict, logger: logging.Logger) -> 
     """Disabled: No updates to config to protect original config.json."""
     logger.debug(f"Config tag updates disabled to protect config.json. Ignored tags: {tags}")
 
-def ensure_dependencies(logger: logging.Logger, output_format: str, verbose: bool) -> None:
-    """Ensure required dependencies are installed."""
-    if output_format == 'xlsx' and not OPENPYXL_AVAILABLE:
-        logger.error("openpyxl is not installed. Cannot generate XLSX output.")
-        raise ImportError("openpyxl is not installed")
-    if verbose:
-        logger.info(f"Dependencies checked: openpyxl={'available' if OPENPYXL_AVAILABLE else 'missing'}, chardet={'available' if CHARDET_AVAILABLE else 'missing'}, tqdm={'available' if TQDM_AVAILABLE else 'missing'}")
-
 def sanitize_cell_value(value: str, field: str, file_path: str) -> str:
     """Sanitize cell value by removing invalid characters for XLSX."""
     logger = logging.getLogger('audit_utils')

@@ -132,6 +132,77 @@ class TestExtractToJson(unittest.TestCase):
                     # Should only have description field
                     self.assertEqual(set(item.keys()), {"description"})
 
+    def test_extract_to_json_with_items_without_description(self) -> None:
+        """Test that items are filtered when description is a required field."""
+        from data_extract_to_json import extract_to_json
+        
+        # Create a fixture with an item without description (description comes first)
+        with tempfile.TemporaryDirectory() as tmp:
+            audit_path = Path(tmp) / "test.audit"
+            audit_content = """<item>
+description: Item with description
+type: TEST
+</item>
+
+<item>
+type: TEST_NO_DESC
+value: some_value
+</item>
+"""
+            with open(audit_path, 'w', encoding='utf-8') as f:
+                f.write(audit_content)
+            
+            config = {
+                "directories": {"debug_dir": tmp},
+                "logging": {"level": "INFO", "format": "%(message)s"},
+                "fields": ["description", "type", "value"],
+            }
+            
+            json_path = extract_to_json(str(audit_path), tmp, config, self.logger)
+            
+            with open(json_path, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+            
+            # Should only have 1 item (the one with description) since description is required
+            self.assertEqual(len(data), 1)
+            self.assertEqual(data[0].get('description'), 'Item with description')
+
+    def test_extract_to_json_without_description_field(self) -> None:
+        """Test that items without description filter when description is a required field."""
+        from data_extract_to_json import extract_to_json
+        
+        # Create a fixture with items without description
+        with tempfile.TemporaryDirectory() as tmp:
+            audit_path = Path(tmp) / "test.audit"
+            audit_content = """<item>
+type: TEST_NO_DESC
+value: some_value
+</item>
+
+<item>
+description: Another item
+type: TEST2
+value: value2
+</item>
+"""
+            with open(audit_path, 'w', encoding='utf-8') as f:
+                f.write(audit_content)
+            
+            config = {
+                "directories": {"debug_dir": tmp},
+                "logging": {"level": "INFO", "format": "%(message)s"},
+                "fields": ["description", "type", "value"],
+            }
+            
+            json_path = extract_to_json(str(audit_path), tmp, config, self.logger)
+            
+            with open(json_path, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+            
+            # Should only have 1 item (the one with description)
+            self.assertEqual(len(data), 1)
+            self.assertEqual(data[0].get('description'), 'Another item')
+
 
 class TestMain(unittest.TestCase):
     """Tests for main function."""

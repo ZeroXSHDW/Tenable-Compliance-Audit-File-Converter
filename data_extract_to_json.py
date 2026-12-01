@@ -125,8 +125,11 @@ def extract_to_json(audit_file: str, output_dir: str, config: Dict, logger: logg
         filtered_items = []
         for item in items:
             filtered_item = {k: item.get(k, "") for k in fields}
-            if filtered_item.get('description'):  # Only include items with description
-                filtered_items.append(filtered_item)
+            # Only include items that have a non-empty description when description is in fields
+            # If description is in fields and item has no description key or empty description, skip it
+            if 'description' in fields and not filtered_item.get('description'):
+                continue
+            filtered_items.append(filtered_item)
         
         # Write JSON output
         with open(json_output, 'w', encoding='utf-8') as f:

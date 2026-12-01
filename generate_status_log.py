@@ -22,15 +22,12 @@ __changelog__ = """
 - Fixed extract log path to include audit_logs subdirectory
 - Fixed variable shadowing bug in block count logging
 - Added proper handling for missing openpyxl dependency
-2.0.3:
-- Removed erroneous self-import causing circular import error
-- Added safe config dictionary access for debug_dir and logging config
+2.0.2:
+- Fixed config access to handle missing 'directories' and 'debug_dir' keys
 2.0.3:
 - Removed erroneous self-import causing circular import error
 - Added safe config dictionary access for debug_dir and logging config
 - Added graceful openpyxl import handling at point of use (not module level)
-2.0.2:
-- Fixed config access to handle missing 'directories' and 'debug_dir' keys
 """
 
 def generate_status(output_dir: str, config: dict, logger: logging.Logger) -> None:
@@ -41,8 +38,9 @@ def generate_status(output_dir: str, config: dict, logger: logging.Logger) -> No
             logger.error(f"Output directory {output_dir} does not exist or is not a directory")
             return
 
-        json_files = glob.glob(os.path.join(output_dir, "extracted_data_*.json"))
-        xlsx_files = glob.glob(os.path.join(output_dir, "extracted_*.xlsx"))
+        # Search recursively in subdirectories (json/<platform>/, xlsx/<platform>/)
+        json_files = glob.glob(os.path.join(output_dir, "**", "extracted_data_*.json"), recursive=True)
+        xlsx_files = glob.glob(os.path.join(output_dir, "**", "extracted_*.xlsx"), recursive=True)
         
         debug_dir = config.get('directories', {}).get('debug_dir', 'debug')
         log_file = os.path.join(debug_dir, "extract_parse_status_log.txt")

@@ -47,6 +47,59 @@ class TestGenerateStatus(unittest.TestCase):
             self.assertIn("JSON Files Found: 1", content)
             self.assertIn("INFO - JSON file", content)
 
+    def test_generate_status_recursive_search(self) -> None:
+        """Test that generate_status searches recursively in subdirectories."""
+        from generate_status_log import generate_status
+        
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            
+            # Create platform-specific subdirectories
+            platform_dir = tmp_path / "json" / "test_platform"
+            platform_dir.mkdir(parents=True)
+            
+            # Create JSON file in subdirectory
+            json_data = [{"description": "test", "type": "TEST"}]
+            json_path = platform_dir / "extracted_data_test.json"
+            with open(json_path, 'w', encoding='utf-8') as f:
+                json.dump(json_data, f)
+            
+            config = {
+                "directories": {"debug_dir": str(tmp_path / "debug")},
+            }
+            
+            generate_status(tmp, config, self.logger)
+            
+            # Check status log was created
+            log_file = tmp_path / "debug" / "extract_parse_status_log.txt"
+            self.assertTrue(log_file.exists(), f"Status log file should exist at {log_file}")
+            
+            # Verify log content includes the file from subdirectory
+            with open(log_file, 'r', encoding='utf-8') as f:
+                content = f.read()
+            self.assertIn("JSON Files Found: 1", content)
+
+    def test_generate_status_no_json_files(self) -> None:
+        """Test generate_status with no JSON files."""
+        from generate_status_log import generate_status
+        
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            
+            config = {
+                "directories": {"debug_dir": str(tmp_path / "debug")},
+            }
+            
+            generate_status(tmp, config, self.logger)
+            
+            # Check status log was created
+            log_file = tmp_path / "debug" / "extract_parse_status_log.txt"
+            self.assertTrue(log_file.exists())
+            
+            with open(log_file, 'r', encoding='utf-8') as f:
+                content = f.read()
+            self.assertIn("JSON Files Found: 0", content)
+
 
 class TestMain(unittest.TestCase):
     """Tests for main function."""
