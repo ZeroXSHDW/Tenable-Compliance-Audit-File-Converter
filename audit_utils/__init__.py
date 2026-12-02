@@ -80,26 +80,44 @@ def get_config_checksum(config_path: str) -> str:
 
 def cached_config(config_path: str = "config.json") -> dict:
     """Load and cache the configuration file, using a temporary copy."""
-    temp_config_path = "config_temp.json"
+    import tempfile
+    temp_config_path = None
     original_checksum = get_config_checksum(config_path)
     logger.info(f"Original config checksum: {original_checksum}")
     
     try:
+        # Use a proper temp file that gets cleaned up
+        fd, temp_config_path = tempfile.mkstemp(suffix='.json', prefix='config_')
+        os.close(fd)  # Close the file descriptor, we'll use the path with copyfile
         shutil.copyfile(config_path, temp_config_path)
-        logger.info(f"Created temporary config file: {temp_config_path}")
+        logger.debug(f"Created temporary config file: {temp_config_path}")
         with open(temp_config_path, 'r', encoding='utf-8') as f:
             config = json.load(f)
         return config
     except Exception as e:
         raise RuntimeError(f"Failed to load config {config_path}: {str(e)}")
+    finally:
+        # Clean up temp file
+        if temp_config_path and os.path.exists(temp_config_path):
+            try:
+                os.remove(temp_config_path)
+                logger.debug(f"Cleaned up temporary config file: {temp_config_path}")
+            except OSError as e:
+                logger.warning(f"Failed to clean up temp config file: {e}")
 
-def verify_config_unchanged(config_path: str, original_checksum: str) -> None:
-    """Verify config file was not modified."""
+def verify_config_unchanged(config_path: str, original_checksum: str) -> bool:
+    """Verify config file was not modified.
+    
+    Returns:
+        True if config is unchanged, False if it was modified.
+    """
     current_checksum = get_config_checksum(config_path)
     if current_checksum != original_checksum:
         logger.warning(f"Config file {config_path} modified! Original checksum: {original_checksum}, Current: {current_checksum}")
+        return False
     else:
         logger.info(f"Config file {config_path} unchanged, checksum: {current_checksum}")
+        return True
 
 def detect_encoding(file_path: str, logger: logging.Logger) -> tuple[str, str]:
     """Detect file encoding and read content."""

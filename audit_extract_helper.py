@@ -139,6 +139,7 @@ def write_xlsx(xlsx_file: str, fields: List[str], items: List[Dict], config: Dic
 
 def write_html(html_file: str, fields: List[str], items: List[Dict], config: Dict, logger: logging.Logger) -> None:
     """Write items to an HTML file."""
+    from audit_utils import sanitize_cell_value
     try:
         with open(html_file, 'w', encoding='utf-8') as f:
             f.write("<!DOCTYPE html>\n<html>\n<head>\n")
@@ -159,7 +160,9 @@ def write_html(html_file: str, fields: List[str], items: List[Dict], config: Dic
                 f.write("<tr>\n")
                 for field in fields:
                     value = item.get(field, "")
-                    f.write(f"<td>{escape(str(value))}</td>\n")
+                    # Sanitize cell value for HTML compatibility (remove control characters)
+                    sanitized_value = sanitize_cell_value(str(value), field, html_file)
+                    f.write(f"<td>{escape(sanitized_value)}</td>\n")
                 f.write("</tr>\n")
             f.write("</table>\n")
             f.write("</body>\n</html>")

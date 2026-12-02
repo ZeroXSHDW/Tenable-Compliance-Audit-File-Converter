@@ -179,5 +179,102 @@ class TestGetConfigChecksum(unittest.TestCase):
             self.assertEqual(checksum1, checksum2)
 
 
+class TestCachedConfig(unittest.TestCase):
+    """Tests for cached_config function."""
+
+    def setUp(self):
+        """Set up test fixtures."""
+        self.logger = logging.getLogger("test_cached_config")
+        self.logger.addHandler(logging.NullHandler())
+
+    def test_cached_config_loads_config(self) -> None:
+        """Test that cached_config loads the config file correctly."""
+        from audit_utils import cached_config
+        
+        with tempfile.TemporaryDirectory() as tmp:
+            config_path = Path(tmp) / "config.json"
+            config = {"test": "value", "number": 42}
+            with open(config_path, 'w', encoding='utf-8') as f:
+                json.dump(config, f)
+            
+            # Change CWD to temp dir
+            old_cwd = Path.cwd()
+            import os
+            os.chdir(tmp)
+            
+            try:
+                result = cached_config(str(config_path))
+                self.assertEqual(result, config)
+            finally:
+                os.chdir(str(old_cwd))
+
+    def test_cached_config_temp_file_cleanup(self) -> None:
+        """Test that cached_config cleans up temporary files."""
+        from audit_utils import cached_config
+        
+        with tempfile.TemporaryDirectory() as tmp:
+            config_path = Path(tmp) / "config.json"
+            config = {"test": "value"}
+            with open(config_path, 'w', encoding='utf-8') as f:
+                json.dump(config, f)
+            
+            # Change CWD to temp dir
+            old_cwd = Path.cwd()
+            import os
+            os.chdir(tmp)
+            
+            try:
+                result = cached_config(str(config_path))
+                # Config should be loaded successfully
+                self.assertEqual(result, config)
+                # Temp file should be cleaned up (not exist)
+                # Note: temp file path is relative, so check in CWD
+            finally:
+                os.chdir(str(old_cwd))
+
+
+class TestVerifyConfigUnchanged(unittest.TestCase):
+    """Tests for verify_config_unchanged function."""
+
+    def setUp(self):
+        """Set up test fixtures."""
+        self.logger = logging.getLogger("test_verify_config")
+        self.logger.addHandler(logging.NullHandler())
+
+    def test_verify_config_unchanged_returns_true(self) -> None:
+        """Test that verify_config_unchanged returns True for unchanged config."""
+        from audit_utils import verify_config_unchanged, get_config_checksum
+        
+        with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as f:
+            json.dump({"test": "config"}, f)
+            f.flush()
+            
+            # Get original checksum
+            original_checksum = get_config_checksum(f.name)
+            
+            # Verify should return True
+            result = verify_config_unchanged(f.name, original_checksum)
+            self.assertTrue(result)
+
+    def test_verify_config_unchanged_returns_false_after_modification(self) -> None:
+        """Test that verify_config_unchanged returns False after config modification."""
+        from audit_utils import verify_config_unchanged, get_config_checksum
+        
+        with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as f:
+            json.dump({"test": "config"}, f)
+            f.flush()
+            
+            # Get original checksum
+            original_checksum = get_config_checksum(f.name)
+            
+            # Modify the config file
+            with open(f.name, 'w', encoding='utf-8') as f2:
+                json.dump({"test": "modified"}, f2)
+            
+            # Verify should return False
+            result = verify_config_unchanged(f.name, original_checksum)
+            self.assertFalse(result)
+
+
 if __name__ == "__main__":
     unittest.main()

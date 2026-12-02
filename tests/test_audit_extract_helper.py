@@ -145,6 +145,52 @@ class TestWriteHtml(unittest.TestCase):
             self.assertIn("<table>", content)
             self.assertIn("Item 1", content)
 
+    def test_write_html_sanitizes_control_chars(self) -> None:
+        """Test that write_html sanitizes control characters in cell values."""
+        from audit_extract_helper import write_html
+        
+        with tempfile.TemporaryDirectory() as tmp:
+            html_path = Path(tmp) / "test.html"
+            fields = ["description", "type", "value"]
+            items = [
+                {"description": "Item with\x00null byte", "type": "TYPE\x01control", "value": "value\x02"},
+            ]
+            config = {}
+            
+            write_html(str(html_path), fields, items, config, self.logger)
+            
+            # Check file exists and content is valid
+            self.assertTrue(html_path.is_file())
+            with open(html_path, 'r', encoding='utf-8') as f:
+                content = f.read()
+            # Control characters should be sanitized
+            self.assertNotIn("\x00", content)
+            self.assertNotIn("\x01", content)
+            self.assertNotIn("\x02", content)
+            # HTML entities should be preserved
+            self.assertIn("Item with", content)
+            self.assertIn("[INVALID_CHAR]", content)
+
+    def test_write_html_escapes_html_entities(self) -> None:
+        """Test that write_html properly escapes HTML entities."""
+        from audit_extract_helper import write_html
+        
+        with tempfile.TemporaryDirectory() as tmp:
+            html_path = Path(tmp) / "test.html"
+            fields = ["description"]
+            items = [
+                {"description": "<script>alert('xss')</script>"},
+            ]
+            config = {}
+            
+            write_html(str(html_path), fields, items, config, self.logger)
+            
+            with open(html_path, 'r', encoding='utf-8') as f:
+                content = f.read()
+            # HTML should be escaped
+            self.assertIn("&lt;script&gt;", content)
+            self.assertNotIn("<script>", content)
+
 
 class TestEnsureDependencies(unittest.TestCase):
     """Tests for ensure_dependencies function."""
