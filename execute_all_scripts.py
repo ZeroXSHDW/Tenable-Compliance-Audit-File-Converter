@@ -4,11 +4,8 @@ import glob
 import json
 import logging
 import argparse
-import shutil
-import time
 from typing import Dict, Set
-from datetime import datetime
-from audit_utils import cached_config, setup_logger, get_config_checksum, verify_config_unchanged
+from audit_utils import cached_config, get_config_checksum, verify_config_unchanged
 from data_extract_to_json import extract_to_json
 from audit_extract_helper import process_file
 from audit_parse_detector import detect_audit_fields
@@ -388,14 +385,27 @@ def compute_xlsx_statistics(output_dir: str, logger: logging.Logger, field_logge
     for line in lines:
         if "Converted" in line:
             parts = line.split("Converted ")[1].split(" to ")
-            current_file = parts[1].strip()
+            # Strip trailing ':' from the log line ("Converted X to Y:")
+            current_file = parts[1].strip().rstrip(':').strip()
             current_platform = os.path.basename(os.path.dirname(current_file))
         elif "Items: " in line:
-            current_items = int(line.split("Items: ")[1].strip())
+            try:
+                current_items = int(line.split("Items: ")[1].strip())
+            except ValueError:
+                logger.warning(f"Could not parse items count from log line: {line.strip()}")
+                current_items = 0
         elif "JSON load time: " in line:
-            current_load_time = float(line.split("JSON load time: ")[1].split(" seconds")[0])
+            try:
+                current_load_time = float(line.split("JSON load time: ")[1].split(" seconds")[0])
+            except ValueError:
+                logger.warning(f"Could not parse JSON load time from log line: {line.strip()}")
+                current_load_time = 0.0
         elif "XLSX write time: " in line:
-            current_write_time = float(line.split("XLSX write time: ")[1].split(" seconds")[0])
+            try:
+                current_write_time = float(line.split("XLSX write time: ")[1].split(" seconds")[0])
+            except ValueError:
+                logger.warning(f"Could not parse XLSX write time from log line: {line.strip()}")
+                current_write_time = 0.0
             if current_file and current_platform:
                 stats["total_files"] += 1
                 stats["total_rows"] += current_items
