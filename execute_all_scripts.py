@@ -14,7 +14,7 @@ from audit_extract_helper import process_file
 from audit_parse_detector import detect_audit_fields
 from generate_status_log import generate_status
 
-__version__ = "2.1.5"
+__version__ = "2.1.6"
 __changelog__ = """
 2.0.0:
 - Initial implementation for executing all audit processing scripts
@@ -81,6 +81,12 @@ __changelog__ = """
 2.1.5:
 - Fixed compute_field_statistics to support both portal_audits and flat layouts
 - Fixed quoted value continuation to strip surrounding quotes in key-value pairs
+2.1.6:
+- Moved additional tests for audit parser and data extraction
+- Fixed redundant import of sanitize_cell_value in write_html function
+- Removed unused parallel_processing variable
+- Improved error messages in detect_audit_fields for file validation
+- Fixed type annotation to use Tuple instead of tuple in audit_utils for consistency
 """
 
 def setup_logging(debug_dir: str, config: Dict = None) -> logging.Logger:

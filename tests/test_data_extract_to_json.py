@@ -467,5 +467,98 @@ type: CHECK
             self.assertEqual(data[0]['description'], 'Regular item')
 
 
+class TestEdgeCases(unittest.TestCase):
+    """Tests for edge cases in data extraction."""
+
+    def setUp(self):
+        """Set up test fixtures."""
+        self.logger = logging.getLogger("test_edge_cases")
+        self.logger.addHandler(logging.NullHandler())
+
+    def test_extract_to_json_with_empty_content(self) -> None:
+        """Test extract_to_json with empty file content."""
+        from data_extract_to_json import extract_to_json
+
+        with tempfile.TemporaryDirectory() as tmp:
+            audit_path = Path(tmp) / "empty.audit"
+            audit_content = ""
+            with open(audit_path, 'w', encoding='utf-8') as f:
+                f.write(audit_content)
+
+            config = {
+                "directories": {"debug_dir": tmp},
+                "logging": {"level": "INFO", "format": "%(message)s"},
+                "fields": ["description"],
+            }
+
+            json_path = extract_to_json(str(audit_path), tmp, config, self.logger)
+            self.assertTrue(Path(json_path).is_file())
+
+            with open(json_path, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+
+            self.assertEqual(len(data), 0)
+
+    def test_extract_to_json_with_only_comments(self) -> None:
+        """Test extract_to_json with file containing only comments."""
+        from data_extract_to_json import extract_to_json
+
+        with tempfile.TemporaryDirectory() as tmp:
+            audit_path = Path(tmp) / "comments_only.audit"
+            audit_content = """# This is a comment
+# Another comment
+"""
+            with open(audit_path, 'w', encoding='utf-8') as f:
+                f.write(audit_content)
+
+            config = {
+                "directories": {"debug_dir": tmp},
+                "logging": {"level": "INFO", "format": "%(message)s"},
+                "fields": ["description"],
+            }
+
+            json_path = extract_to_json(str(audit_path), tmp, config, self.logger)
+            self.assertTrue(Path(json_path).is_file())
+
+            with open(json_path, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+
+            self.assertEqual(len(data), 0)
+
+    def test_extract_to_json_with_invalid_key(self) -> None:
+        """Test that invalid key names are handled gracefully."""
+        from data_extract_to_json import extract_to_json
+
+        with tempfile.TemporaryDirectory() as tmp:
+            audit_path = Path(tmp) / "invalid_key.audit"
+            # Using invalid key name with special characters
+            audit_content = """<item>
+description: Valid description
+type: CHECK_TYPE
+invalid-key: should be ignored
+another.key: also ignored
+</item>
+"""
+            with open(audit_path, 'w', encoding='utf-8') as f:
+                f.write(audit_content)
+
+            config = {
+                "directories": {"debug_dir": tmp},
+                "logging": {"level": "INFO", "format": "%(message)s"},
+                "fields": ["description", "type"],
+            }
+
+            json_path = extract_to_json(str(audit_path), tmp, config, self.logger)
+            self.assertTrue(Path(json_path).is_file())
+
+            with open(json_path, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+
+            self.assertEqual(len(data), 1)
+            self.assertEqual(data[0]['description'], 'Valid description')
+            self.assertEqual(data[0]['type'], 'CHECK_TYPE')
+            self.assertNotIn('invalid-key', data[0])
+
+
 if __name__ == "__main__":
     unittest.main()

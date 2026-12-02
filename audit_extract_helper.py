@@ -17,7 +17,7 @@ except ImportError:
 
 from audit_utils import sanitize_cell_value
 
-__version__ = "2.0.8"
+__version__ = "2.0.9"
 __changelog__ = """
 2.0.0:
 - Initial implementation for converting JSON to XLSX
@@ -45,6 +45,11 @@ __changelog__ = """
 - Fixed openpyxl import to use graceful try/except handling
 - Added OPENPYXL_AVAILABLE flag for dependency checking
 - Added openpyxl availability check in write_xlsx function
+2.0.9:
+- Fixed redundant import of sanitize_cell_value in write_html function
+- Removed unused parallel_processing variable
+- Improved error messages in detect_audit_fields for file validation
+- Fixed type annotation to use Tuple instead of tuple in audit_utils
 """
 
 def setup_xlsx_conversion_logger(debug_dir: str, config: Dict = None) -> logging.Logger:
@@ -139,7 +144,6 @@ def write_xlsx(xlsx_file: str, fields: List[str], items: List[Dict], config: Dic
 
 def write_html(html_file: str, fields: List[str], items: List[Dict], config: Dict, logger: logging.Logger) -> None:
     """Write items to an HTML file."""
-    from audit_utils import sanitize_cell_value
     try:
         with open(html_file, 'w', encoding='utf-8') as f:
             f.write("<!DOCTYPE html>\n<html>\n<head>\n")
@@ -199,7 +203,6 @@ def process_file(json_file: str, output_dir: str, config: Dict, logger: logging.
         # Ensure output_formats is a list
         if isinstance(output_formats, str):
             output_formats = [output_formats]
-        parallel_processing = output_config.get('parallel_processing', True)
         ensure_dependencies(logger, output_formats)
         
         # Load JSON data

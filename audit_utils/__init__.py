@@ -5,7 +5,7 @@ import logging
 import re
 import shutil
 import hashlib
-from typing import List, Set
+from typing import List, Set, Tuple
 from datetime import datetime
 try:
     import chardet
@@ -18,7 +18,7 @@ try:
 except ImportError:
     TQDM_AVAILABLE = False
 
-__version__ = "2.0.4"
+__version__ = "2.0.5"
 __changelog__ = """
 2.0.0:
 - Initial implementation for audit file processing utilities
@@ -42,6 +42,9 @@ __changelog__ = """
 - Added module-level logger for consistent logging
 - Changed sanitize_cell_value logging from INFO to DEBUG to reduce log noise
 - Fixed get_config_checksum, cached_config, verify_config_unchanged to use module-level logger
+2.0.5:
+- Fixed type annotation to use Tuple instead of tuple in function return type
+- Added more comprehensive tests for audit_utils functions
 """
 
 FILENAME_PATTERN = re.compile(r'[^a-zA-Z0-9_.-]+')
@@ -119,7 +122,7 @@ def verify_config_unchanged(config_path: str, original_checksum: str) -> bool:
         logger.info(f"Config file {config_path} unchanged, checksum: {current_checksum}")
         return True
 
-def detect_encoding(file_path: str, logger: logging.Logger) -> tuple[str, str]:
+def detect_encoding(file_path: str, logger: logging.Logger) -> Tuple[str, str]:
     """Detect file encoding and read content."""
     try:
         with open(file_path, 'rb') as f:

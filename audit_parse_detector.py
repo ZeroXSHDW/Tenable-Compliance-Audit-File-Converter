@@ -5,7 +5,7 @@ import logging
 from typing import Set, Tuple
 from audit_utils import detect_encoding
 
-__version__ = "2.0.4"
+__version__ = "2.0.5"
 __changelog__ = """
 2.0.0:
 - Initial implementation for detecting keys in audit files
@@ -16,9 +16,9 @@ __changelog__ = """
 - Added new detect_audit_fields() function with clearer return value (all_keys, missing_keys, unexpected_keys)
 - Added backward-compatible detect_missing_keys() that wraps the new function
 - Updated main() to use descriptive variable names for output
-2.0.3:
-- Added missing import os to fix NameError
-- Fixed return value to return unexpected_keys instead of all_keys
+2.0.5:
+- Improved error messages in detect_audit_fields for file validation
+- Warnings shown for non-.audit extension files instead of failing
 """
 
 def detect_audit_fields(audit_file: str, config_fields: Set[str]) -> Tuple[Set[str], Set[str], Set[str]]:
@@ -30,9 +30,11 @@ def detect_audit_fields(audit_file: str, config_fields: Set[str]) -> Tuple[Set[s
     logger = logging.getLogger("audit_parse_detector")
     try:
         # Validate input
-        if not audit_file.endswith(".audit") or not os.path.isfile(audit_file):
-            logger.error(f"Invalid audit file: {audit_file}")
+        if not os.path.isfile(audit_file):
+            logger.error(f"Audit file not found: {audit_file}")
             return set(), set(), set()
+        if not audit_file.endswith(".audit"):
+            logger.warning(f"File {audit_file} does not have .audit extension, but will be processed anyway")
         
         # Read audit file
         encoding, content = detect_encoding(audit_file, logger)

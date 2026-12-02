@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from audit_parse_detector import detect_missing_keys
+from audit_parse_detector import detect_missing_keys, detect_audit_fields
 from data_extract_to_json import extract_to_json
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "tiny.audit"
@@ -48,6 +48,88 @@ class TestAuditParseSmoke(unittest.TestCase):
             self.assertIsInstance(items, list)
             self.assertGreaterEqual(len(items), 1)
             self.assertTrue(any(item.get("description") for item in items))
+
+
+class TestAuditParserMoreTests(unittest.TestCase):
+    """Additional tests for audit_parse_detector module."""
+
+    def setUp(self):
+        """Set up test fixtures."""
+        self.logger = logging.getLogger("test_audit_parser_more")
+        self.logger.addHandler(logging.NullHandler())
+
+    def test_detect_audit_fields_returns_tuple(self) -> None:
+        """Test that detect_audit_fields returns a tuple of three sets."""
+        all_keys, missing_keys, unexpected_keys = detect_audit_fields(
+            str(FIXTURE), {"description", "type"}
+        )
+        self.assertIsInstance(all_keys, set)
+        self.assertIsInstance(missing_keys, set)
+        self.assertIsInstance(unexpected_keys, set)
+
+    def test_detect_audit_fields_nonexistent_file(self) -> None:
+        """Test that detect_audit_fields handles nonexistent files gracefully."""
+        all_keys, missing_keys, unexpected_keys = detect_audit_fields(
+            "/nonexistent/file.audit", {"description", "type"}
+        )
+        self.assertEqual(all_keys, set())
+        self.assertEqual(missing_keys, set())
+        self.assertEqual(unexpected_keys, set())
+
+    def test_detect_audit_fields_wrong_extension(self) -> None:
+        """Test that detect_audit_fields warns for wrong file extension."""
+        with tempfile.TemporaryDirectory() as tmp:
+            # Create a file with wrong extension
+            wrong_ext_path = Path(tmp) / "test.txt"
+            wrong_ext_path.write_text("<item>\ndescription: Test\n</item>")
+            
+            all_keys, missing_keys, unexpected_keys = detect_audit_fields(
+                str(wrong_ext_path), {"description", "type"}
+            )
+            # Should still process the file despite wrong extension
+            self.assertIn("description", all_keys)
+
+    def test_detect_audit_fields_all_present(self) -> None:
+        """Test when all config fields are present in the file."""
+        all_keys, missing_keys, unexpected_keys = detect_audit_fields(
+            str(FIXTURE), {"description", "type", "cmd", "value", "file"}
+        )
+        self.assertEqual(missing_keys, set())
+
+    def test_detect_audit_fields_some_missing(self) -> None:
+        """Test when some config fields are missing from the file."""
+        all_keys, missing_keys, unexpected_keys = detect_audit_fields(
+            str(FIXTURE), {"description", "type", "cmd", "value", "nonexistent_key", "another_missing"}
+        )
+        self.assertIn("nonexistent_key", missing_keys)
+        self.assertIn("another_missing", missing_keys)
+
+    def test_detect_audit_fields_catches_all_block_types(self) -> None:
+        """Test that detect_audit_fields finds keys in custom_item, item, and variable blocks."""
+        with tempfile.TemporaryDirectory() as tmp:
+            audit_path = Path(tmp) / "mixed.audit"
+            audit_content = """<custom_item>
+description: Custom item description
+type: CUSTOM
+</custom_item>
+
+<item>
+description: Regular item description
+type: ITEM
+</item>
+
+<variable>
+description: Variable description
+type: VARIABLE
+</variable>
+"""
+            with open(audit_path, 'w', encoding='utf-8') as f:
+                f.write(audit_content)
+
+            all_keys, _, _ = detect_audit_fields(str(audit_path), {"description", "type"})
+            
+            self.assertIn("description", all_keys)
+            self.assertIn("type", all_keys)
 
 
 if __name__ == "__main__":
