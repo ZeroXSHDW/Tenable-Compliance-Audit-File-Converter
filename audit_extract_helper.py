@@ -68,7 +68,7 @@ def setup_xlsx_conversion_logger(debug_dir: str, config: Dict = None) -> logging
     logger.addHandler(handler)
     return logger
 
-def ensure_dependencies(logger: logging.Logger, output_formats: List[str], parallel_processing: bool = True) -> None:
+def ensure_dependencies(logger: logging.Logger, output_formats: List[str]) -> None:
     """Ensure required dependencies are installed."""
     # Check if xlsx is in output_formats and openpyxl is needed
     if "xlsx" in output_formats:
@@ -197,7 +197,7 @@ def process_file(json_file: str, output_dir: str, config: Dict, logger: logging.
         if isinstance(output_formats, str):
             output_formats = [output_formats]
         parallel_processing = output_config.get('parallel_processing', True)
-        ensure_dependencies(logger, output_formats, parallel_processing)
+        ensure_dependencies(logger, output_formats)
         
         # Load JSON data
         start_time = time.time()

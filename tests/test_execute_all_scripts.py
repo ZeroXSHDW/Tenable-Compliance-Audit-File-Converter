@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -216,6 +217,29 @@ class TestComputeFieldStatistics(unittest.TestCase):
             result = compute_field_statistics(tmp, config, self.logger, self.field_logger)
             
             self.assertEqual(result["total_files"], 0)
+
+    def test_compute_field_statistics_audit_files_no_detected_fields(self) -> None:
+        """Test compute_field_statistics with audit files that have no detectable fields."""
+        from execute_all_scripts import compute_field_statistics
+        
+        with tempfile.TemporaryDirectory() as tmp:
+            # Create a subdirectory with an audit file that has no parseable content
+            dir_name = "platform1"
+            os.makedirs(os.path.join(tmp, dir_name))
+            audit_path = os.path.join(tmp, dir_name, "empty.audit")
+            with open(audit_path, "w") as f:
+                f.write("some random text that is not a valid audit file\n")
+            
+            config = {
+                "preprocessing": {"key_fields": ["description", "type", "cmd", "value"]},
+            }
+            
+            result = compute_field_statistics(tmp, config, self.logger, self.field_logger)
+            
+            # Should count the file but have 0 files with detected fields
+            self.assertEqual(result["total_files"], 1)
+            self.assertEqual(result["files_with_fields"], 0)
+            self.assertEqual(result["platform_stats"][dir_name]["files"], 1)
 
 
 class TestProcessAuditFile(unittest.TestCase):

@@ -159,7 +159,7 @@ class TestEnsureDependencies(unittest.TestCase):
         from audit_extract_helper import ensure_dependencies
         
         # html is built-in, should not raise
-        ensure_dependencies(self.logger, ["html"], False)
+        ensure_dependencies(self.logger, ["html"])
 
     def test_ensure_dependencies_xlsx_format(self) -> None:
         """Test ensure_dependencies with xlsx format."""
@@ -168,7 +168,7 @@ class TestEnsureDependencies(unittest.TestCase):
         # openpyxl might not be installed in test env, but function should not error
         # on the html check
         try:
-            ensure_dependencies(self.logger, ["xlsx"], False)
+            ensure_dependencies(self.logger, ["xlsx"])
         except ImportError:
             # Expected if openpyxl is not installed
             pass
