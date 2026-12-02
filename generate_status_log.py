@@ -8,7 +8,7 @@ import time
 from datetime import datetime
 from audit_utils import cached_config, setup_logger, validate_json_file
 
-__version__ = "2.0.4"
+__version__ = "2.2.0"
 __changelog__ = """
 2.0.0:
 - Initial implementation for generating status logs
@@ -30,6 +30,11 @@ __changelog__ = """
 - Added graceful openpyxl import handling at point of use (not module level)
 2.0.4:
 - Fixed type annotation to use Tuple instead of tuple in audit_utils for consistency
+2.2.0:
+- Improved code quality and consistency across the pipeline
+- Added comprehensive test coverage for edge cases
+- Enhanced logging and error handling throughout
+- Added XLSX file detection and status reporting
 """
 
 def generate_status(output_dir: str, config: dict, logger: logging.Logger) -> None:

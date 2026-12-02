@@ -264,5 +264,125 @@ class TestWriteXlsxSanitization(unittest.TestCase):
             self.assertTrue(xlsx_path.is_file())
 
 
+class TestWriteXlsxEdgeCases(unittest.TestCase):
+    """Tests for write_xlsx edge cases."""
+
+    def setUp(self):
+        """Set up test fixtures."""
+        self.logger = logging.getLogger("test_write_xlsx_edge")
+        self.logger.addHandler(logging.NullHandler())
+
+    def test_write_xlsx_empty_items(self) -> None:
+        """Test write_xlsx with empty items list."""
+        from audit_extract_helper import write_xlsx
+        
+        with tempfile.TemporaryDirectory() as tmp:
+            xlsx_path = Path(tmp) / "test.xlsx"
+            fields = ["description", "type", "value"]
+            items = []
+            config = {"output": {"parallel_processing": False}}
+            
+            write_xlsx(str(xlsx_path), fields, items, config, self.logger)
+            
+            # Check file exists and has headers only
+            self.assertTrue(xlsx_path.is_file())
+
+    def test_write_xlsx_empty_fields(self) -> None:
+        """Test write_xlsx with empty fields list."""
+        from audit_extract_helper import write_xlsx
+        
+        with tempfile.TemporaryDirectory() as tmp:
+            xlsx_path = Path(tmp) / "test.xlsx"
+            fields = []
+            items = [{"description": "Test", "type": "TEST"}]
+            config = {"output": {"parallel_processing": False}}
+            
+            write_xlsx(str(xlsx_path), fields, items, config, self.logger)
+            
+            # Check file exists and is empty (no headers)
+            self.assertTrue(xlsx_path.is_file())
+
+
+class TestWriteHtmlEdgeCases(unittest.TestCase):
+    """Tests for write_html edge cases."""
+
+    def setUp(self):
+        """Set up test fixtures."""
+        self.logger = logging.getLogger("test_write_html_edge")
+        self.logger.addHandler(logging.NullHandler())
+
+    def test_write_html_empty_items(self) -> None:
+        """Test write_html with empty items list."""
+        from audit_extract_helper import write_html
+        
+        with tempfile.TemporaryDirectory() as tmp:
+            html_path = Path(tmp) / "test.html"
+            fields = ["description", "type", "value"]
+            items = []
+            config = {}
+            
+            write_html(str(html_path), fields, items, config, self.logger)
+            
+            # Check file exists and has headers only
+            self.assertTrue(html_path.is_file())
+            with open(html_path, 'r', encoding='utf-8') as f:
+                content = f.read()
+            self.assertIn("<table>", content)
+            self.assertIn("<th>description</th>", content)
+            # No data rows
+            self.assertEqual(content.count("<tr>"), 1)  # Only header row
+
+    def test_write_html_empty_fields(self) -> None:
+        """Test write_html with empty fields list."""
+        from audit_extract_helper import write_html
+        
+        with tempfile.TemporaryDirectory() as tmp:
+            html_path = Path(tmp) / "test.html"
+            fields = []
+            items = [{"description": "Test", "type": "TEST"}]
+            config = {}
+            
+            write_html(str(html_path), fields, items, config, self.logger)
+            
+            # Check file exists and is empty (no headers)
+            self.assertTrue(html_path.is_file())
+            with open(html_path, 'r', encoding='utf-8') as f:
+                content = f.read()
+            self.assertIn("<table>", content)
+            self.assertNotIn("<th>", content)  # No headers
+
+
+class TestProcessFileEdgeCases(unittest.TestCase):
+    """Tests for process_file edge cases."""
+
+    def setUp(self):
+        """Set up test fixtures."""
+        self.logger = logging.getLogger("test_process_file_edge")
+        self.logger.addHandler(logging.NullHandler())
+
+    def test_process_file_empty_json(self) -> None:
+        """Test process_file with empty JSON array."""
+        from audit_extract_helper import process_file
+        
+        with tempfile.TemporaryDirectory() as tmp:
+            json_path = Path(tmp) / "empty.json"
+            with open(json_path, 'w', encoding='utf-8') as f:
+                json.dump([], f)
+            
+            config = {
+                "directories": {"debug_dir": tmp},
+                "fields": ["description", "type", "value"],
+                "output": {"output_format": ["xlsx"], "parallel_processing": False},
+                "logging": {"level": "INFO", "format": "%(message)s"},
+            }
+            
+            # Should not raise, just return early
+            process_file(str(json_path), tmp, config, self.logger)
+            
+            # No XLSX file should be created since there are no items
+            xlsx_files = list(Path(tmp).glob("**/*.xlsx"))
+            self.assertEqual(len(xlsx_files), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

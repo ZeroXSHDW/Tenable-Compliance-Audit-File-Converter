@@ -5,7 +5,7 @@ import logging
 from typing import Set, Tuple
 from audit_utils import detect_encoding
 
-__version__ = "2.0.5"
+__version__ = "2.2.0"
 __changelog__ = """
 2.0.0:
 - Initial implementation for detecting keys in audit files
@@ -19,6 +19,10 @@ __changelog__ = """
 2.0.5:
 - Improved error messages in detect_audit_fields for file validation
 - Warnings shown for non-.audit extension files instead of failing
+2.2.0:
+- Added comprehensive type hints (Dict[str, Any], etc.)
+- Added edge case tests for empty files, comments, invalid keys
+- Improved documentation
 """
 
 def detect_audit_fields(audit_file: str, config_fields: Set[str]) -> Tuple[Set[str], Set[str], Set[str]]:

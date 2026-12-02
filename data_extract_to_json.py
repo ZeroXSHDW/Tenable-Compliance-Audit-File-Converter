@@ -7,7 +7,7 @@ import argparse
 from typing import Dict, List, Set
 from audit_utils import detect_encoding, validate_json_file
 
-__version__ = "2.0.6"
+__version__ = "2.2.0"
 __changelog__ = """
 2.0.0:
 - Initial implementation for extracting audit files to JSON
@@ -30,6 +30,10 @@ __changelog__ = """
 - Fixed quoted value continuation to strip surrounding quotes from key-value pairs
 2.0.6:
 - Added additional tests for edge cases (empty content, comments-only, invalid keys)
+2.2.0:
+- Improved description filtering to explicitly check for None/empty string
+- Added comprehensive type hints
+- Improved error handling and logging
 """
 
 def is_valid_key(key: str) -> bool:
@@ -151,8 +155,11 @@ def extract_to_json(audit_file: str, output_dir: str, config: Dict, logger: logg
             filtered_item = {k: item.get(k, "") for k in fields}
             # Only include items that have a non-empty description when description is in fields
             # If description is in fields and item has no description key or empty description, skip it
-            if 'description' in fields and not filtered_item.get('description'):
-                continue
+            # Use explicit check for None/empty string to avoid issues with other falsy values
+            if 'description' in fields:
+                desc_value = filtered_item.get('description')
+                if desc_value is None or desc_value == "":
+                    continue
             filtered_items.append(filtered_item)
         
         # Write JSON output

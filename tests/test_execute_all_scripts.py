@@ -241,6 +241,78 @@ class TestComputeFieldStatistics(unittest.TestCase):
             self.assertEqual(result["files_with_fields"], 0)
             self.assertEqual(result["platform_stats"][dir_name]["files"], 1)
 
+    def test_compute_field_statistics_with_valid_audit_files(self) -> None:
+        """Test compute_field_statistics with valid audit files that have detectable fields."""
+        from execute_all_scripts import compute_field_statistics
+        
+        with tempfile.TemporaryDirectory() as tmp:
+            # Create a subdirectory with a valid audit file
+            dir_name = "platform1"
+            os.makedirs(os.path.join(tmp, dir_name))
+            audit_path = os.path.join(tmp, dir_name, "test.audit")
+            with open(audit_path, "w") as f:
+                f.write("""<custom_item>
+description: Test item
+type: CMD
+cmd: test command
+value: test value
+</custom_item>""")
+            
+            config = {
+                "preprocessing": {"key_fields": ["description", "type", "cmd", "value", "file"]},
+            }
+            
+            result = compute_field_statistics(tmp, config, self.logger, self.field_logger)
+            
+            # Should detect fields and compute statistics
+            self.assertEqual(result["total_files"], 1)
+            self.assertEqual(result["files_with_fields"], 1)
+            self.assertEqual(result["total_expected_fields"], 5)
+            self.assertEqual(result["total_detected_fields"], 4)  # description, type, cmd, value
+            self.assertEqual(result["total_matched_fields"], 4)  # description, type, cmd, value
+            # 'file' is missing from the audit file
+            self.assertEqual(result["platform_stats"][dir_name]["matched_fields"], 4)
+
+    def test_compute_field_statistics_multiple_files(self) -> None:
+        """Test compute_field_statistics with multiple audit files."""
+        from execute_all_scripts import compute_field_statistics
+        
+        with tempfile.TemporaryDirectory() as tmp:
+            dir_name = "platform1"
+            os.makedirs(os.path.join(tmp, dir_name))
+            
+            # First audit file
+            with open(os.path.join(tmp, dir_name, "test1.audit"), "w") as f:
+                f.write("""<custom_item>
+description: Test item 1
+type: CMD
+cmd: test command
+value: test value
+</custom_item>""")
+            
+            # Second audit file
+            with open(os.path.join(tmp, dir_name, "test2.audit"), "w") as f:
+                f.write("""<item>
+description: Test item 2
+type: FILE_CONTENT_CHECK
+file: /etc/passwd
+</item>""")
+            
+            config = {
+                "preprocessing": {"key_fields": ["description", "type", "cmd", "value", "file"]},
+            }
+            
+            result = compute_field_statistics(tmp, config, self.logger, self.field_logger)
+            
+            self.assertEqual(result["total_files"], 2)
+            self.assertEqual(result["files_with_fields"], 2)
+            self.assertEqual(result["total_expected_fields"], 10)  # 5 fields * 2 files
+            # test1 has: description, type, cmd, value (4 fields)
+            # test2 has: description, type, file (3 fields)
+            self.assertEqual(result["total_detected_fields"], 7)
+            # matched: test1 has 4 matches, test2 has 3 matches = 7
+            self.assertEqual(result["total_matched_fields"], 7)
+
 
 class TestProcessAuditFile(unittest.TestCase):
     """Tests for process_audit_file function."""
@@ -262,6 +334,107 @@ class TestProcessAuditFile(unittest.TestCase):
             result = process_audit_file(str(FIXTURE), "test_platform", tmp, config, self.logger)
             
             self.assertFalse(result)  # Should return False when no fields
+
+
+class TestComputeXlsxStatistics(unittest.TestCase):
+    """Tests for compute_xlsx_statistics function."""
+
+    def setUp(self):
+        """Set up test fixtures."""
+        self.logger = logging.getLogger("test_compute_xlsx_statistics")
+        self.logger.addHandler(logging.NullHandler())
+        self.field_logger = logging.getLogger("test_xlsx_field_logger")
+        self.field_logger.addHandler(logging.NullHandler())
+
+    def test_compute_xlsx_statistics_no_xlsx_dir(self) -> None:
+        """Test compute_xlsx_statistics when xlsx directory doesn't exist."""
+        from execute_all_scripts import compute_xlsx_statistics
+        
+        with tempfile.TemporaryDirectory() as tmp:
+            config = {"directories": {"debug_dir": tmp}}
+            
+            result = compute_xlsx_statistics(tmp, self.logger, self.field_logger, tmp)
+            
+            self.assertIsInstance(result, dict)
+            self.assertEqual(result["total_files"], 0)
+
+    def test_compute_xlsx_statistics_with_log_file(self) -> None:
+        """Test compute_xlsx_statistics with an existing log file."""
+        from execute_all_scripts import compute_xlsx_statistics
+        
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            debug_dir = tmp_path / "debug"
+            debug_dir.mkdir()
+            xlsx_dir = tmp_path / "xlsx"
+            xlsx_dir.mkdir()
+            
+            # Create xlsx conversion log file matching actual format
+            log_file = debug_dir / "xlsx_conversion_log.txt"
+            log_content = """Converted /tmp/json/test.json to /tmp/xlsx/test.xlsx:
+  Items: 10
+  Fields: 3 (description, type, value)
+  JSON load time: 0.001 seconds
+  XLSX write time: 0.005 seconds
+  Total time: 0.006 seconds
+  Average time per row: 0.000600 seconds
+"""
+            log_file.write_text(log_content)
+            
+            config = {"directories": {"debug_dir": str(debug_dir)}}
+            
+            result = compute_xlsx_statistics(tmp, self.logger, self.field_logger, str(debug_dir))
+            
+            self.assertEqual(result["total_files"], 1)
+            self.assertEqual(result["total_rows"], 10)
+            self.assertAlmostEqual(result["total_load_time"], 0.001)
+            self.assertAlmostEqual(result["total_write_time"], 0.005)
+            self.assertAlmostEqual(result["average_time_per_row"], 0.0006, places=4)
+
+    def test_compute_xlsx_statistics_multiple_platforms(self) -> None:
+        """Test compute_xlsx_statistics with multiple platforms in log."""
+        from execute_all_scripts import compute_xlsx_statistics
+        
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            debug_dir = tmp_path / "debug"
+            debug_dir.mkdir()
+            xlsx_dir = tmp_path / "xlsx"
+            xlsx_dir.mkdir()
+            (xlsx_dir / "Linux").mkdir()
+            (xlsx_dir / "Windows").mkdir()
+            
+            # Create xlsx conversion log file with multiple platforms
+            log_file = debug_dir / "xlsx_conversion_log.txt"
+            log_content = """Converted /tmp/json/Linux/test1.json to /tmp/xlsx/Linux/test1.xlsx:
+  Items: 5
+  Fields: 3 (description, type, value)
+  JSON load time: 0.001 seconds
+  XLSX write time: 0.002 seconds
+  Total time: 0.003 seconds
+  Average time per row: 0.000600 seconds
+Converted /tmp/json/Windows/test2.json to /tmp/xlsx/Windows/test2.xlsx:
+  Items: 10
+  Fields: 4 (description, type, cmd, value)
+  JSON load time: 0.002 seconds
+  XLSX write time: 0.006 seconds
+  Total time: 0.008 seconds
+  Average time per row: 0.000800 seconds
+"""
+            log_file.write_text(log_content)
+            
+            config = {"directories": {"debug_dir": str(debug_dir)}}
+            
+            result = compute_xlsx_statistics(tmp, self.logger, self.field_logger, str(debug_dir))
+            
+            self.assertEqual(result["total_files"], 2)
+            self.assertEqual(result["total_rows"], 15)
+            self.assertIn("Linux", result["platform_stats"])
+            self.assertIn("Windows", result["platform_stats"])
+            self.assertEqual(result["platform_stats"]["Linux"]["files"], 1)
+            self.assertEqual(result["platform_stats"]["Linux"]["rows"], 5)
+            self.assertEqual(result["platform_stats"]["Windows"]["files"], 1)
+            self.assertEqual(result["platform_stats"]["Windows"]["rows"], 10)
 
 
 if __name__ == "__main__":

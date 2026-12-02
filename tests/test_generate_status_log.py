@@ -196,5 +196,123 @@ class TestGenerateStatusDebugDirFix(unittest.TestCase):
             )
 
 
+class TestGenerateStatusXlsx(unittest.TestCase):
+    """Tests for generate_status XLSX file handling."""
+
+    def setUp(self):
+        """Set up test fixtures."""
+        self.logger = logging.getLogger("test_generate_status_xlsx")
+        self.logger.addHandler(logging.NullHandler())
+
+    def test_generate_status_with_xlsx_files(self) -> None:
+        """Test generate_status with XLSX files."""
+        from generate_status_log import generate_status
+        
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            
+            # Create test JSON file
+            json_path = tmp_path / "extracted_data_test.json"
+            with open(json_path, 'w', encoding='utf-8') as f:
+                json.dump([{"description": "test", "type": "TEST"}], f)
+            
+            # Create test XLSX file (mock)
+            xlsx_dir = tmp_path / "xlsx" / "test_platform"
+            xlsx_dir.mkdir(parents=True)
+            xlsx_path = xlsx_dir / "extracted_test.xlsx"
+            # Write a minimal XLSX file for testing
+            try:
+                import openpyxl
+                wb = openpyxl.Workbook()
+                ws = wb.active
+                ws.append(["description", "type"])
+                ws.append(["test", "TEST"])
+                wb.save(xlsx_path)
+            except ImportError:
+                # If openpyxl not available, just create empty file
+                xlsx_path.write_bytes(b"mock")
+            
+            config = {
+                "directories": {"debug_dir": str(tmp_path / "debug")},
+            }
+            
+            generate_status(tmp, config, self.logger)
+            
+            # Check status log was created
+            log_file = tmp_path / "debug" / "extract_parse_status_log.txt"
+            self.assertTrue(log_file.exists())
+            
+            with open(log_file, 'r', encoding='utf-8') as f:
+                content = f.read()
+            
+            self.assertIn("JSON Files Found: 1", content)
+            self.assertIn("XLSX Files Found: 1", content)
+            self.assertIn("Valid Data Rows (xlsx): 1", content)
+
+
+class TestGenerateStatusEdgeCases(unittest.TestCase):
+    """Tests for generate_status edge cases."""
+
+    def setUp(self):
+        """Set up test fixtures."""
+        self.logger = logging.getLogger("test_generate_status_edge")
+        self.logger.addHandler(logging.NullHandler())
+
+    def test_generate_status_invalid_json(self) -> None:
+        """Test generate_status with invalid JSON file."""
+        from generate_status_log import generate_status
+        
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            
+            # Create invalid JSON file
+            json_path = tmp_path / "extracted_data_invalid.json"
+            json_path.write_text("{invalid json}")
+            
+            config = {
+                "directories": {"debug_dir": str(tmp_path / "debug")},
+            }
+            
+            generate_status(tmp, config, self.logger)
+            
+            # Check status log was created
+            log_file = tmp_path / "debug" / "extract_parse_status_log.txt"
+            self.assertTrue(log_file.exists())
+            
+            with open(log_file, 'r', encoding='utf-8') as f:
+                content = f.read()
+            
+            self.assertIn("ERROR - Invalid JSON file", content)
+
+    def test_generate_status_multiple_json_files(self) -> None:
+        """Test generate_status with multiple JSON files."""
+        from generate_status_log import generate_status
+        
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            
+            # Create multiple JSON files
+            for i in range(3):
+                json_path = tmp_path / f"extracted_data_test{i}.json"
+                with open(json_path, 'w', encoding='utf-8') as f:
+                    json.dump([{"description": f"test{i}", "type": "TEST"}], f)
+            
+            config = {
+                "directories": {"debug_dir": str(tmp_path / "debug")},
+            }
+            
+            generate_status(tmp, config, self.logger)
+            
+            # Check status log was created
+            log_file = tmp_path / "debug" / "extract_parse_status_log.txt"
+            self.assertTrue(log_file.exists())
+            
+            with open(log_file, 'r', encoding='utf-8') as f:
+                content = f.read()
+            
+            self.assertIn("JSON Files Found: 3", content)
+            self.assertIn("Valid Data Rows (json): 3", content)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -132,5 +132,68 @@ type: VARIABLE
             self.assertIn("type", all_keys)
 
 
+class TestAuditParserEdgeCases(unittest.TestCase):
+    """Edge case tests for audit_parse_detector module."""
+
+    def setUp(self):
+        """Set up test fixtures."""
+        self.logger = logging.getLogger("test_audit_parser_edge")
+        self.logger.addHandler(logging.NullHandler())
+
+    def test_detect_audit_fields_empty_file(self) -> None:
+        """Test detect_audit_fields with empty file."""
+        with tempfile.TemporaryDirectory() as tmp:
+            audit_path = Path(tmp) / "empty.audit"
+            audit_path.write_text("")
+            
+            all_keys, missing_keys, unexpected_keys = detect_audit_fields(
+                str(audit_path), {"description", "type"}
+            )
+            self.assertEqual(all_keys, set())
+            self.assertEqual(missing_keys, {"description", "type"})
+            self.assertEqual(unexpected_keys, set())
+
+    def test_detect_audit_fields_comments_only(self) -> None:
+        """Test detect_audit_fields with comments only."""
+        with tempfile.TemporaryDirectory() as tmp:
+            audit_path = Path(tmp) / "comments.audit"
+            audit_path.write_text("# This is a comment\n# Another comment\n")
+            
+            all_keys, missing_keys, unexpected_keys = detect_audit_fields(
+                str(audit_path), {"description", "type"}
+            )
+            self.assertEqual(all_keys, set())
+            self.assertEqual(missing_keys, {"description", "type"})
+
+    def test_detect_audit_fields_invalid_keys(self) -> None:
+        """Test that invalid key names are not included in all_keys."""
+        with tempfile.TemporaryDirectory() as tmp:
+            audit_path = Path(tmp) / "invalid.audit"
+            audit_path.write_text("""<item>
+description: Valid item
+type: TEST
+invalid-key: should be ignored
+another.key: also ignored
+</item>""")
+            
+            all_keys, _, _ = detect_audit_fields(
+                str(audit_path), {"description", "type"}
+            )
+            self.assertIn("description", all_keys)
+            self.assertIn("type", all_keys)
+            self.assertNotIn("invalid-key", all_keys)
+            self.assertNotIn("another.key", all_keys)
+
+    def test_detect_missing_keys_backward_compatibility(self) -> None:
+        """Test that detect_missing_keys still works for backward compatibility."""
+        missing, unexpected = detect_missing_keys(
+            str(FIXTURE), {"description", "type", "cmd", "value"}
+        )
+        self.assertIsInstance(missing, set)
+        self.assertIsInstance(unexpected, set)
+        self.assertEqual(missing, set())
+        self.assertIn("file", unexpected)
+
+
 if __name__ == "__main__":
     unittest.main()

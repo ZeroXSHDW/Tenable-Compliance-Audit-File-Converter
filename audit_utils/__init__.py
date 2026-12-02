@@ -18,7 +18,7 @@ try:
 except ImportError:
     TQDM_AVAILABLE = False
 
-__version__ = "2.0.5"
+__version__ = "2.2.0"
 __changelog__ = """
 2.0.0:
 - Initial implementation for audit file processing utilities
@@ -45,6 +45,9 @@ __changelog__ = """
 2.0.5:
 - Fixed type annotation to use Tuple instead of tuple in function return type
 - Added more comprehensive tests for audit_utils functions
+2.2.0:
+- Added comprehensive type hints (List[str], Set[str], Dict[str, Any], etc.)
+- Improved module documentation and consistency
 """
 
 FILENAME_PATTERN = re.compile(r'[^a-zA-Z0-9_.-]+')

@@ -5,7 +5,7 @@ import logging
 import time
 import argparse
 from html import escape
-from typing import Dict, List
+from typing import Dict, List, Any
 
 try:
     import openpyxl
@@ -17,7 +17,7 @@ except ImportError:
 
 from audit_utils import sanitize_cell_value
 
-__version__ = "2.0.9"
+__version__ = "2.2.0"
 __changelog__ = """
 2.0.0:
 - Initial implementation for converting JSON to XLSX
@@ -50,6 +50,11 @@ __changelog__ = """
 - Removed unused parallel_processing variable
 - Improved error messages in detect_audit_fields for file validation
 - Fixed type annotation to use Tuple instead of tuple in audit_utils
+2.2.0:
+- Added comprehensive type hints for all function signatures
+- Added validation and warnings for empty fields/items in XLSX/HTML generation
+- Improved error handling and logging
+- Added tests for edge cases (empty items, empty fields, empty JSON)
 """
 
 def setup_xlsx_conversion_logger(debug_dir: str, config: Dict = None) -> logging.Logger:
@@ -86,11 +91,17 @@ def ensure_dependencies(logger: logging.Logger, output_formats: List[str]) -> No
     if "html" in output_formats:
         pass  # HTML is built-in, no extra dependency needed
 
-def write_xlsx(xlsx_file: str, fields: List[str], items: List[Dict], config: Dict, logger: logging.Logger) -> None:
+def write_xlsx(xlsx_file: str, fields: List[str], items: List[Dict[str, Any]], config: Dict[str, Any], logger: logging.Logger) -> None:
     """Write items to an XLSX file with enhanced formatting."""
     if not OPENPYXL_AVAILABLE:
         logger.error("openpyxl is not installed, cannot write XLSX")
         raise ImportError("openpyxl is not installed")
+    
+    if not fields:
+        logger.warning("No fields provided for XLSX output, creating empty workbook")
+    
+    if not items:
+        logger.warning("No items to write to XLSX, creating workbook with headers only")
     
     try:
         wb = openpyxl.Workbook()
@@ -142,8 +153,14 @@ def write_xlsx(xlsx_file: str, fields: List[str], items: List[Dict], config: Dic
         logger.error(f"Failed to write XLSX file {xlsx_file}: {str(e)}")
         raise
 
-def write_html(html_file: str, fields: List[str], items: List[Dict], config: Dict, logger: logging.Logger) -> None:
+def write_html(html_file: str, fields: List[str], items: List[Dict[str, Any]], config: Dict[str, Any], logger: logging.Logger) -> None:
     """Write items to an HTML file."""
+    if not fields:
+        logger.warning("No fields provided for HTML output, creating empty table")
+    
+    if not items:
+        logger.warning("No items to write to HTML, creating table with headers only")
+    
     try:
         with open(html_file, 'w', encoding='utf-8') as f:
             f.write("<!DOCTYPE html>\n<html>\n<head>\n")
@@ -175,7 +192,7 @@ def write_html(html_file: str, fields: List[str], items: List[Dict], config: Dic
         logger.error(f"Failed to write HTML file {html_file}: {str(e)}")
         raise
 
-def process_file(json_file: str, output_dir: str, config: Dict, logger: logging.Logger) -> None:
+def process_file(json_file: str, output_dir: str, config: Dict[str, Any], logger: logging.Logger) -> None:
     """Process a JSON file to generate XLSX and HTML files."""
     # Ensure config has required directories
     debug_dir = config.get('directories', {}).get('debug_dir', 'debug')
@@ -208,7 +225,7 @@ def process_file(json_file: str, output_dir: str, config: Dict, logger: logging.
         # Load JSON data
         start_time = time.time()
         with open(json_file, 'r', encoding='utf-8') as f:
-            items = json.load(f)
+            items: List[Dict[str, Any]] = json.load(f)
         load_time = time.time() - start_time
         
         if not items:
