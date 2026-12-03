@@ -191,6 +191,23 @@ class TestWriteHtml(unittest.TestCase):
             self.assertIn("&lt;script&gt;", content)
             self.assertNotIn("<script>", content)
 
+    def test_write_html_declares_utf8_charset(self) -> None:
+        """Test that write_html declares UTF-8 so non-ASCII values render correctly."""
+        from audit_extract_helper import write_html
+
+        with tempfile.TemporaryDirectory() as tmp:
+            html_path = Path(tmp) / "test.html"
+            fields = ["description"]
+            items = [{"description": "Vérification café – résumé"}]
+            config = {}
+
+            write_html(str(html_path), fields, items, config, self.logger)
+
+            with open(html_path, encoding='utf-8') as f:
+                content = f.read()
+            self.assertIn('<meta charset="utf-8">', content)
+            self.assertIn("Vérification café – résumé", content)
+
 
 class TestEnsureDependencies(unittest.TestCase):
     """Tests for ensure_dependencies function."""

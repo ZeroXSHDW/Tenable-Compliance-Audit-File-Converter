@@ -35,7 +35,7 @@ pip3 install -r requirements.txt
 
 # Verify installation
 echo "Verifying installed packages..."
-pip3 show openpyxl chardet tqdm beautifulsoup4
+pip3 show openpyxl chardet
 
 echo "Installation complete. You can now run the project scripts."
 echo "Tip: quote paths that contain spaces, e.g.:"

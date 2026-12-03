@@ -1,4 +1,4 @@
-openpyxl==3.1.3
-chardet==5.2.0
-tqdm==4.67.1
-beautifulsoup4==4.12.3
+# Direct runtime dependencies only.
+# tqdm and beautifulsoup4 were removed: no module imports them (verified via AST scan).
+openpyxl==3.1.5
+chardet==7.7.0

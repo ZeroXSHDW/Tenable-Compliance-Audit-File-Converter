@@ -22,7 +22,7 @@ except ImportError:
     get_column_letter = None  # type: ignore
     OPENPYXL_AVAILABLE = False
 
-__version__ = "2.3.0"
+__version__ = "2.3.1"
 __changelog__ = """
 2.0.0:
 - Initial implementation for converting JSON to XLSX
@@ -64,6 +64,11 @@ __changelog__ = """
 2.3.0:
 - Modernized type annotations to PEP 585 builtin generics
 - Fixed formula-injection prevention: values starting with '=' are stored as inline strings
+2.3.1:
+- Fixed process_file ignoring the configured output_format: XLSX is now only
+  written when 'xlsx' is requested (HTML-only configs no longer emit XLSX)
+- Added <meta charset="utf-8"> to HTML output so non-ASCII cell values render correctly
+- Fixed filename derivation to use os.path.splitext + prefix strip (no str.replace)
 """
 
 def setup_xlsx_conversion_logger(debug_dir: str, config: dict | None = None) -> logging.Logger:
@@ -182,6 +187,7 @@ def write_html(
     try:
         with open(html_file, 'w', encoding='utf-8') as f:
             f.write("<!DOCTYPE html>\n<html>\n<head>\n")
+            f.write("<meta charset=\"utf-8\">\n")
             f.write("<title>Audit Data</title>\n")
             f.write("<style>\n")
             f.write("table { border-collapse: collapse; width: 100%; }\n")
@@ -258,13 +264,19 @@ def process_file(json_file: str, output_dir: str, config: dict[str, Any], logger
             logger.info(f"Using detected fields for {json_file}: {fields}")
             xlsx_logger.info(f"Using detected fields for {json_file}: {fields}")
 
-        # Generate XLSX
-        filename = os.path.basename(json_file).replace("extracted_data_", "").replace(".json", "")
-        xlsx_file = os.path.join(xlsx_dir, f"extracted_{filename}.xlsx")
+        filename = os.path.splitext(os.path.basename(json_file))[0]
+        if filename.startswith("extracted_data_"):
+            filename = filename[len("extracted_data_"):]
 
-        start_write_time = time.time()
-        write_xlsx(xlsx_file, fields, items, config, logger)
-        write_time = time.time() - start_write_time
+        write_time = 0.0
+        xlsx_file = ""
+
+        # Generate XLSX
+        if 'xlsx' in output_formats:
+            xlsx_file = os.path.join(xlsx_dir, f"extracted_{filename}.xlsx")
+            start_write_time = time.time()
+            write_xlsx(xlsx_file, fields, items, config, logger)
+            write_time = time.time() - start_write_time
 
         # Generate HTML
         if 'html' in output_formats:
@@ -272,14 +284,15 @@ def process_file(json_file: str, output_dir: str, config: dict[str, Any], logger
             write_html(html_file, fields, items, config, logger)
 
         # Log conversion details
-        logger.info(f"Generated XLSX file: {xlsx_file} with {len(items)} rows")
-        xlsx_logger.info(f"Converted {json_file} to {xlsx_file}:")
-        xlsx_logger.info(f"  Items: {len(items)}")
-        xlsx_logger.info(f"  Fields: {len(fields)} ({', '.join(fields)})")
-        xlsx_logger.info(f"  JSON load time: {load_time:.3f} seconds")
-        xlsx_logger.info(f"  XLSX write time: {write_time:.3f} seconds")
-        xlsx_logger.info(f"  Total time: {load_time + write_time:.3f} seconds")
-        xlsx_logger.info(f"  Average time per row: {(load_time + write_time) / len(items):.6f} seconds")
+        if xlsx_file:
+            logger.info(f"Generated XLSX file: {xlsx_file} with {len(items)} rows")
+            xlsx_logger.info(f"Converted {json_file} to {xlsx_file}:")
+            xlsx_logger.info(f"  Items: {len(items)}")
+            xlsx_logger.info(f"  Fields: {len(fields)} ({', '.join(fields)})")
+            xlsx_logger.info(f"  JSON load time: {load_time:.3f} seconds")
+            xlsx_logger.info(f"  XLSX write time: {write_time:.3f} seconds")
+            xlsx_logger.info(f"  Total time: {load_time + write_time:.3f} seconds")
+            xlsx_logger.info(f"  Average time per row: {(load_time + write_time) / len(items):.6f} seconds")
 
     except Exception as e:
         logger.error(f"Failed to process {json_file}: {e!s}")

@@ -12,7 +12,7 @@ from audit_utils import cached_config, get_config_checksum, verify_config_unchan
 from data_extract_to_json import extract_to_json
 from generate_status_log import generate_status
 
-__version__ = "2.2.0"
+__version__ = "2.2.1"
 __changelog__ = """
 2.0.0:
 - Initial implementation for executing all audit processing scripts
@@ -96,6 +96,11 @@ __changelog__ = """
 - Added tests for audit_parse_detector edge cases (empty files, comments, invalid keys)
 - Improved logging consistency and reduced noise
 - Updated sanitize_cell_value logging from INFO to DEBUG level
+2.2.1:
+- Fixed setup_logging crashing on invalid logging level names in config
+  (setLevel(None) TypeError); now falls back to INFO safely
+- Platform config temp file is now cleaned up on processing failure
+  (moved cleanup into a finally block)
 """
 
 def setup_logging(debug_dir: str, config: dict | None = None) -> logging.Logger:
@@ -104,7 +109,12 @@ def setup_logging(debug_dir: str, config: dict | None = None) -> logging.Logger:
     log_file = os.path.join(debug_dir, "execute_all_log.txt")
     config = config or {"logging": {"level": "INFO", "format": "%(asctime)s - %(levelname)s - %(message)s"}}
     logger = logging.getLogger("execute_all")
-    logger.setLevel(getattr(logging, config.get('logging', {}).get('level', 'INFO')))
+    # Safely resolve the logging level; fall back to INFO for invalid names
+    level = config.get('logging', {}).get('level', 'INFO')
+    numeric_level = getattr(logging, level, None)
+    if not isinstance(numeric_level, int):
+        numeric_level = logging.INFO
+    logger.setLevel(numeric_level)
     if not logger.handlers:
         handler = logging.FileHandler(log_file, encoding='utf-8')
         log_format = config.get('logging', {}).get('format', '%(asctime)s - %(levelname)s - %(message)s')
@@ -261,25 +271,25 @@ def process_audit_file(audit_file: str, platform: str, output_dir: str, config: 
         # Save platform-specific config
         config_dir = os.path.join(os.getcwd(), "config")
         platform_config_path = save_platform_config(config, platform, config_dir, logger)
+        try:
+            # Extract to JSON
+            json_output = extract_to_json(audit_file, json_dir, config, logger)
+            if not json_output or not os.path.isfile(json_output):
+                logger.error(f"Failed to extract JSON for {audit_file}")
+                return False
 
-        # Extract to JSON
-        json_output = extract_to_json(audit_file, json_dir, config, logger)
-        if not json_output or not os.path.isfile(json_output):
-            logger.error(f"Failed to extract JSON for {audit_file}")
-            return False
-
-        # Process to XLSX and HTML
-        if 'output' not in config:
-            config['output'] = {}
-        config['output']['xlsx_dir'] = xlsx_dir
-        config['output']['html_dir'] = html_dir
-        process_file(json_output, output_dir, config, logger)
-        logger.info(f"Successfully processed {audit_file} to JSON, XLSX, and HTML")
-
-        # Clean up platform config
-        if os.path.exists(platform_config_path):
-            os.remove(platform_config_path)
-            logger.info(f"Removed temporary platform config {platform_config_path}")
+            # Process to XLSX and HTML
+            if 'output' not in config:
+                config['output'] = {}
+            config['output']['xlsx_dir'] = xlsx_dir
+            config['output']['html_dir'] = html_dir
+            process_file(json_output, output_dir, config, logger)
+            logger.info(f"Successfully processed {audit_file} to JSON, XLSX, and HTML")
+        finally:
+            # Clean up platform config on both success and failure
+            if os.path.exists(platform_config_path):
+                os.remove(platform_config_path)
+                logger.info(f"Removed temporary platform config {platform_config_path}")
 
         return True
     except Exception as e:

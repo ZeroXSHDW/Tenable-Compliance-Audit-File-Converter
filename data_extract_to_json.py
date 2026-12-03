@@ -9,7 +9,7 @@ from typing import Any
 
 from audit_utils import detect_encoding, validate_json_file
 
-__version__ = "2.3.0"
+__version__ = "2.3.1"
 __changelog__ = """
 2.0.0:
 - Initial implementation for extracting audit files to JSON
@@ -40,6 +40,10 @@ __changelog__ = """
 - Fixed filename handling to use os.path.splitext instead of str.replace
 - Stripped UTF-8 BOM so the first block is parsed reliably
 - Modernized type annotations to PEP 585 builtin generics
+2.3.1:
+- Fixed invalid logging level names crashing extraction with AttributeError
+  (now falls back to INFO, consistent with audit_utils.setup_logger)
+- Closed the file logger handler on the invalid-JSON early-return path
 """
 
 def is_valid_key(key: str) -> bool:
@@ -77,7 +81,13 @@ def extract_to_json(audit_file: str, output_dir: str, config: dict, logger: logg
         log_format = logging_config.get('format', '%(asctime)s - %(levelname)s - %(message)s')
         file_handler.setFormatter(logging.Formatter(log_format))
         file_logger.addHandler(file_handler)
-        file_logger.setLevel(getattr(logging, logging_config.get('level', 'INFO')))
+
+        # Safely resolve the logging level; fall back to INFO for invalid names
+        level = logging_config.get('level', 'INFO')
+        numeric_level = getattr(logging, level, None)
+        if not isinstance(numeric_level, int):
+            numeric_level = logging.INFO
+        file_logger.setLevel(numeric_level)
 
         # Read audit file
         encoding, content = detect_encoding(audit_file, file_logger)
@@ -185,6 +195,7 @@ def extract_to_json(audit_file: str, output_dir: str, config: dict, logger: logg
         # Validate JSON
         if not validate_json_file(json_output, file_logger):
             file_logger.error(f"Generated JSON {json_output} is invalid")
+            file_handler.close()
             return ""
 
         file_handler.close()

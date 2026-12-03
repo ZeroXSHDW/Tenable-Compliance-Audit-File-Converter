@@ -9,7 +9,7 @@ from datetime import datetime
 
 from audit_utils import cached_config, setup_logger, validate_json_file
 
-__version__ = "2.2.0"
+__version__ = "2.2.1"
 __changelog__ = """
 2.0.0:
 - Initial implementation for generating status logs
@@ -36,6 +36,13 @@ __changelog__ = """
 - Added comprehensive test coverage for edge cases
 - Enhanced logging and error handling throughout
 - Added XLSX file detection and status reporting
+2.2.1:
+- Wired the --verbose CLI flag to the logger level (was parsed but unused)
+- Added newline after block-count log entries so consecutive entries
+  no longer run together on one line
+- Fixed potential NameError in main() when config loading fails before
+  the logger is created (fallback stderr logger added)
+- Removed redundant debug_dir re-read inside the per-file retry loop
 """
 
 def generate_status(output_dir: str, config: dict, logger: logging.Logger) -> None:
@@ -78,7 +85,6 @@ def generate_status(output_dir: str, config: dict, logger: logging.Logger) -> No
                         f.write(f"INFO - JSON file {json_file}: {item_count} items\n")
 
                         filename = os.path.basename(json_file).replace("extracted_data_", "").replace(".json", "")
-                        debug_dir = config.get('directories', {}).get('debug_dir', 'debug')
                         extract_log = os.path.join(debug_dir, "audit_logs", f"extract_log_{filename}.txt")
                         if os.path.exists(extract_log):
                             with open(extract_log, encoding='utf-8') as ef:
@@ -96,7 +102,7 @@ def generate_status(output_dir: str, config: dict, logger: logging.Logger) -> No
                                         f"custom_item={custom_item_count}, "
                                         f"item={block_item_count}, "
                                         f"variable={variable_count}, "
-                                        f"total={custom_item_count + block_item_count + variable_count}"
+                                        f"total={custom_item_count + block_item_count + variable_count}\n"
                                     )
                                 else:
                                     f.write(f"WARN - No block counts found in {extract_log}\n")
@@ -164,6 +170,12 @@ def main() -> None:
     parser.add_argument("--verbose", action="store_true", help="Enable verbose logging")
     args = parser.parse_args()
 
+    # Fallback logger so the exception handler below is always safe to use
+    logger = logging.getLogger("status_log")
+    if not logger.handlers:
+        logger.addHandler(logging.StreamHandler(sys.stderr))
+        logger.setLevel(logging.INFO)
+
     try:
         config = cached_config()
         debug_dir = config.get('directories', {}).get('debug_dir', 'debug')
@@ -174,6 +186,9 @@ def main() -> None:
             os.path.join(debug_dir, "status_log_main_log.txt"),
             config
         )
+        if args.verbose:
+            logger.setLevel(logging.DEBUG)
+            logger.debug("Verbose logging enabled")
         logger.info(f"Python version: {sys.version}")
         logger.info(f"Working directory: {os.getcwd()}")
 

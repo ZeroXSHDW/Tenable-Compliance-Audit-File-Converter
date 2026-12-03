@@ -42,6 +42,34 @@ class TestDetectEncoding(unittest.TestCase):
 
             self.assertIn("café", content)
 
+    def test_detect_encoding_invalid_bytes_falls_back(self) -> None:
+        """Test detect_encoding falls back to utf-8/ignore instead of dropping data.
+
+        Regression test: the previous implementation referenced an unassigned
+        variable in the UnicodeDecodeError branch, raising NameError that was
+        swallowed by the outer except, silently returning empty content.
+        """
+        from audit_utils import detect_encoding
+
+        with tempfile.NamedTemporaryFile(mode='wb', suffix='.txt', delete=False) as f:
+            f.write(b"valid start \xff\xfe invalid bytes valid end\n")
+            f.flush()
+
+            _encoding, content = detect_encoding(f.name, self.logger)
+
+            # Content must not be empty; invalid bytes are dropped, valid text kept
+            self.assertNotEqual(content, "")
+            self.assertIn("valid start", content)
+            self.assertIn("valid end", content)
+
+    def test_detect_encoding_nonexistent_file(self) -> None:
+        """Test detect_encoding with a nonexistent file returns empty content."""
+        from audit_utils import detect_encoding
+
+        encoding, content = detect_encoding("/nonexistent/file.txt", self.logger)
+
+        self.assertEqual(content, "")
+
 
 class TestValidateJsonFile(unittest.TestCase):
     """Tests for validate_json_file function."""
@@ -110,6 +138,36 @@ class TestSanitizeCellValue(unittest.TestCase):
 
         result = sanitize_cell_value("Text\x01\x02\x03control", "field", "test.json")
         self.assertIn("[INVALID_CHAR]", result)
+
+    def test_sanitize_cell_value_formula_injection(self) -> None:
+        """Test that values starting with '=' are prefixed to prevent formula injection."""
+        from audit_utils import sanitize_cell_value
+
+        result = sanitize_cell_value("=cmd|' /C calc'!A0", "field", "test.xlsx")
+        self.assertTrue(result.startswith("'="))
+        self.assertIn("=cmd", result)
+
+    def test_sanitize_cell_value_empty_formula_marker(self) -> None:
+        """Test that a bare '=' is still prefixed."""
+        from audit_utils import sanitize_cell_value
+
+        result = sanitize_cell_value("=", "field", "test.xlsx")
+        self.assertEqual(result, "'=")
+
+    def test_sanitize_cell_value_plus_minus_not_prefixed(self) -> None:
+        """Test that values starting with '+'/'-' are NOT prefixed (XLSX stores them as strings)."""
+        from audit_utils import sanitize_cell_value
+
+        self.assertEqual(sanitize_cell_value("-5", "field", "test.xlsx"), "-5")
+        self.assertEqual(sanitize_cell_value("+90", "field", "test.xlsx"), "+90")
+        self.assertEqual(sanitize_cell_value("@risk", "field", "test.xlsx"), "@risk")
+
+    def test_sanitize_cell_value_none_value(self) -> None:
+        """Test sanitize_cell_value handles None gracefully."""
+        from audit_utils import sanitize_cell_value
+
+        result = sanitize_cell_value(None, "field", "test.xlsx")
+        self.assertEqual(result, "None")
 
 
 class TestSetupLogger(unittest.TestCase):

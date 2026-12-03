@@ -13,7 +13,7 @@ except ImportError:
     chardet = None  # type: ignore
     CHARDET_AVAILABLE = False
 
-__version__ = "2.3.0"
+__version__ = "2.3.1"
 __changelog__ = """
 2.0.0:
 - Initial implementation for audit file processing utilities
@@ -50,6 +50,13 @@ __changelog__ = """
 - Added chardet sampling for large file detection performance
 - Fixed setup_logger to safely resolve invalid log level names
 - Fixed sanitize_cell_value to handle None values gracefully
+2.3.1:
+- Fixed detect_encoding raising NameError (masked as empty content) when a
+  file failed to decode under the detected encoding; now falls back to
+  utf-8 with errors ignored so data is no longer silently dropped
+- Restricted formula-injection guard to leading '=' (only '=' marks a
+  formula in XLSX); values starting with '+', '-', or '@' are no longer
+  prefixed with an apostrophe, avoiding visible data corruption
 """
 
 # Module-level logger
@@ -151,10 +158,8 @@ def detect_encoding(file_path: str, logger: logging.Logger) -> tuple[str, str]:
         try:
             content = raw_data.decode(encoding)
         except UnicodeDecodeError:
-            # Strip UTF-8 BOM if present
-            if content.startswith('\ufeff'):
-                content = content[1:]
             # Fallback to utf-8 with errors ignored
+            # UTF-8 BOM is stripped in the caller (data_extract_to_json) for reliable block parsing
             logger.warning(f"Failed to decode {file_path} with {encoding}, falling back to utf-8 with errors ignored")
             content = raw_data.decode('utf-8', errors='ignore')
         return encoding, content
@@ -184,14 +189,16 @@ def sanitize_cell_value(value: str, field: str, file_path: str) -> str:
 
     Ensures values starting with '=' are stored as literal strings
     (data_type='s') rather than Excel formulas, preventing formula
-    injection (DDE) when the XLSX is opened in Excel.
+    injection when the XLSX is opened in Excel. In the XLSX format only
+    a leading '=' marks a formula cell, so '+', '-', and '@' values are
+    left untouched (prefixing them would visibly corrupt the data).
     """
     if not isinstance(value, str):
         value = str(value)
     # Prevent Excel formula injection: prefix values starting with '='
-    # or other formula starters with an apostrophe so they are stored
-    # as literal inline strings instead of <f> formula elements.
-    if value and value[0] in '=+-' and len(value) > 1:
+    # with an apostrophe so openpyxl stores them as literal inline
+    # strings instead of <f> formula elements.
+    if value.startswith('='):
         value = "'" + value
     # XLSX doesn't allow null bytes or most control characters (except tab, newline, return)
     # Replace invalid characters with a placeholder
