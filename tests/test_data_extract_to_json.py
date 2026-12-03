@@ -16,7 +16,7 @@ class TestIsValidKey(unittest.TestCase):
     def test_valid_key_alphanumeric(self) -> None:
         """Test is_valid_key with valid alphanumeric key."""
         from data_extract_to_json import is_valid_key
-        
+
         self.assertTrue(is_valid_key("description"))
         self.assertTrue(is_valid_key("type123"))
         self.assertTrue(is_valid_key("check_type"))
@@ -24,14 +24,14 @@ class TestIsValidKey(unittest.TestCase):
     def test_valid_key_with_underscore(self) -> None:
         """Test is_valid_key with underscore."""
         from data_extract_to_json import is_valid_key
-        
+
         self.assertTrue(is_valid_key("my_field"))
         self.assertTrue(is_valid_key("_underscore"))
 
     def test_invalid_key_with_special_chars(self) -> None:
         """Test is_valid_key with invalid characters."""
         from data_extract_to_json import is_valid_key
-        
+
         self.assertFalse(is_valid_key("my-field"))
         self.assertFalse(is_valid_key("my field"))
         self.assertFalse(is_valid_key("my.field"))
@@ -40,7 +40,7 @@ class TestIsValidKey(unittest.TestCase):
     def test_invalid_key_empty(self) -> None:
         """Test is_valid_key with empty string."""
         from data_extract_to_json import is_valid_key
-        
+
         self.assertFalse(is_valid_key(""))
 
 
@@ -55,55 +55,55 @@ class TestExtractToJson(unittest.TestCase):
     def test_extract_to_json_basic(self) -> None:
         """Test basic JSON extraction from audit file."""
         from data_extract_to_json import extract_to_json
-        
+
         with tempfile.TemporaryDirectory() as tmp:
             config = {
                 "directories": {"debug_dir": tmp},
                 "logging": {"level": "INFO", "format": "%(message)s"},
                 "fields": ["description", "type", "cmd", "value"],
             }
-            
+
             json_path = extract_to_json(str(FIXTURE), tmp, config, self.logger)
-            
+
             self.assertTrue(Path(json_path).is_file())
-            
-            with open(json_path, 'r', encoding='utf-8') as f:
+
+            with open(json_path, encoding='utf-8') as f:
                 data = json.load(f)
-            
+
             self.assertIsInstance(data, list)
             self.assertGreaterEqual(len(data), 1)
 
     def test_extract_to_json_nonexistent_file(self) -> None:
         """Test extract_to_json with nonexistent file."""
         from data_extract_to_json import extract_to_json
-        
+
         with tempfile.TemporaryDirectory() as tmp:
             config = {
                 "directories": {"debug_dir": tmp},
                 "logging": {"level": "INFO", "format": "%(message)s"},
                 "fields": ["description"],
             }
-            
+
             result = extract_to_json("/nonexistent/file.audit", tmp, config, self.logger)
-            
+
             self.assertEqual(result, "")
 
     def test_extract_to_json_detects_fields(self) -> None:
         """Test that extract_to_json detects fields when not specified."""
         from data_extract_to_json import extract_to_json
-        
+
         with tempfile.TemporaryDirectory() as tmp:
             config = {
                 "directories": {"debug_dir": tmp},
                 "logging": {"level": "INFO", "format": "%(message)s"},
                 "fields": [],  # Empty - should auto-detect
             }
-            
+
             json_path = extract_to_json(str(FIXTURE), tmp, config, self.logger)
-            
-            with open(json_path, 'r', encoding='utf-8') as f:
+
+            with open(json_path, encoding='utf-8') as f:
                 data = json.load(f)
-            
+
             # Should have detected fields
             self.assertGreaterEqual(len(data), 1)
             # Description should be first field
@@ -114,19 +114,19 @@ class TestExtractToJson(unittest.TestCase):
     def test_extract_to_json_respects_fields(self) -> None:
         """Test that extract_to_json respects specified fields."""
         from data_extract_to_json import extract_to_json
-        
+
         with tempfile.TemporaryDirectory() as tmp:
             config = {
                 "directories": {"debug_dir": tmp},
                 "logging": {"level": "INFO", "format": "%(message)s"},
                 "fields": ["description"],  # Only description
             }
-            
+
             json_path = extract_to_json(str(FIXTURE), tmp, config, self.logger)
-            
-            with open(json_path, 'r', encoding='utf-8') as f:
+
+            with open(json_path, encoding='utf-8') as f:
                 data = json.load(f)
-            
+
             if data:
                 for item in data:
                     # Should only have description field
@@ -135,7 +135,7 @@ class TestExtractToJson(unittest.TestCase):
     def test_extract_to_json_with_items_without_description(self) -> None:
         """Test that items are filtered when description is a required field."""
         from data_extract_to_json import extract_to_json
-        
+
         # Create a fixture with an item without description (description comes first)
         with tempfile.TemporaryDirectory() as tmp:
             audit_path = Path(tmp) / "test.audit"
@@ -151,18 +151,18 @@ value: some_value
 """
             with open(audit_path, 'w', encoding='utf-8') as f:
                 f.write(audit_content)
-            
+
             config = {
                 "directories": {"debug_dir": tmp},
                 "logging": {"level": "INFO", "format": "%(message)s"},
                 "fields": ["description", "type", "value"],
             }
-            
+
             json_path = extract_to_json(str(audit_path), tmp, config, self.logger)
-            
-            with open(json_path, 'r', encoding='utf-8') as f:
+
+            with open(json_path, encoding='utf-8') as f:
                 data = json.load(f)
-            
+
             # Should only have 1 item (the one with description) since description is required
             self.assertEqual(len(data), 1)
             self.assertEqual(data[0].get('description'), 'Item with description')
@@ -170,7 +170,7 @@ value: some_value
     def test_extract_to_json_without_description_field(self) -> None:
         """Test that items without description filter when description is a required field."""
         from data_extract_to_json import extract_to_json
-        
+
         # Create a fixture with items without description
         with tempfile.TemporaryDirectory() as tmp:
             audit_path = Path(tmp) / "test.audit"
@@ -187,18 +187,18 @@ value: value2
 """
             with open(audit_path, 'w', encoding='utf-8') as f:
                 f.write(audit_content)
-            
+
             config = {
                 "directories": {"debug_dir": tmp},
                 "logging": {"level": "INFO", "format": "%(message)s"},
                 "fields": ["description", "type", "value"],
             }
-            
+
             json_path = extract_to_json(str(audit_path), tmp, config, self.logger)
-            
-            with open(json_path, 'r', encoding='utf-8') as f:
+
+            with open(json_path, encoding='utf-8') as f:
                 data = json.load(f)
-            
+
             # Should only have 1 item (the one with description)
             self.assertEqual(len(data), 1)
             self.assertEqual(data[0].get('description'), 'Another item')
@@ -209,28 +209,29 @@ class TestMain(unittest.TestCase):
 
     def test_main_with_valid_args(self) -> None:
         """Test main function with valid arguments."""
-        from data_extract_to_json import main
         import sys
-        
+
+        from data_extract_to_json import main
+
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
-            
+
             # Mock sys.argv
             old_argv = sys.argv
             sys.argv = ["data_extract_to_json.py", str(FIXTURE), tmp]
-            
+
             try:
                 # Create debug dir first
                 debug_dir = tmp_path / "debug"
                 debug_dir.mkdir(exist_ok=True)
-                
+
                 # Create a config.json file that main() expects
                 config_path = Path.cwd() / "config.json"
                 original_config = None
                 if config_path.exists():
-                    with open(config_path, 'r') as f:
+                    with open(config_path) as f:
                         original_config = f.read()
-                
+
                 config = {
                     "directories": {"debug_dir": str(debug_dir)},
                     "logging": {"level": "INFO", "format": "%(asctime)s - %(levelname)s - %(message)s"},
@@ -238,7 +239,7 @@ class TestMain(unittest.TestCase):
                 }
                 with open(config_path, 'w', encoding='utf-8') as f:
                     json.dump(config, f, indent=4)
-                
+
                 main()
             except SystemExit:
                 # May exit with code 1 if there are issues
@@ -255,7 +256,7 @@ class TestMain(unittest.TestCase):
 
 class TestExtractToJsonExceptionHandler(unittest.TestCase):
     """Tests for extract_to_json exception handling."""
-    
+
     def setUp(self):
         """Set up test fixtures."""
         self.logger = logging.getLogger("test_extract_json")
@@ -264,14 +265,14 @@ class TestExtractToJsonExceptionHandler(unittest.TestCase):
     def test_extract_to_json_handles_missing_file_gracefully(self) -> None:
         """Test that extract_to_json handles nonexistent files gracefully."""
         from data_extract_to_json import extract_to_json
-        
+
         with tempfile.TemporaryDirectory() as tmp:
             config = {
                 "directories": {"debug_dir": tmp},
                 "logging": {"level": "INFO", "format": "%(message)s"},
                 "fields": ["description"],
             }
-            
+
             # Should not raise an exception, should return empty string
             result = extract_to_json("/nonexistent/file.audit", tmp, config, self.logger)
             self.assertEqual(result, "")
@@ -279,14 +280,14 @@ class TestExtractToJsonExceptionHandler(unittest.TestCase):
     def test_extract_to_json_uses_file_logger_in_errors(self) -> None:
         """Test that extract_to_json uses file_logger in exception handler."""
         from data_extract_to_json import extract_to_json
-        
+
         with tempfile.TemporaryDirectory() as tmp:
             config = {
                 "directories": {"debug_dir": tmp},
                 "logging": {"level": "INFO", "format": "%(message)s"},
                 "fields": ["description"],
             }
-            
+
             # Create a nonexistent file - should use file_logger
             result = extract_to_json("/nonexistent/file.audit", tmp, config, self.logger)
             self.assertEqual(result, "")
@@ -326,7 +327,7 @@ solution: Step one
             json_path = extract_to_json(str(audit_path), tmp, config, self.logger)
             self.assertTrue(Path(json_path).is_file())
 
-            with open(json_path, 'r', encoding='utf-8') as f:
+            with open(json_path, encoding='utf-8') as f:
                 data = json.load(f)
 
             self.assertEqual(len(data), 1)
@@ -357,7 +358,7 @@ solution: "First part"
             json_path = extract_to_json(str(audit_path), tmp, config, self.logger)
             self.assertTrue(Path(json_path).is_file())
 
-            with open(json_path, 'r', encoding='utf-8') as f:
+            with open(json_path, encoding='utf-8') as f:
                 data = json.load(f)
 
             self.assertEqual(len(data), 1)
@@ -392,7 +393,7 @@ description: Second item
             json_path = extract_to_json(str(audit_path), tmp, config, self.logger)
             self.assertTrue(Path(json_path).is_file())
 
-            with open(json_path, 'r', encoding='utf-8') as f:
+            with open(json_path, encoding='utf-8') as f:
                 data = json.load(f)
 
             self.assertEqual(len(data), 2)
@@ -425,7 +426,7 @@ type: CHECK
             json_path = extract_to_json(str(audit_path), tmp, config, self.logger)
             self.assertTrue(Path(json_path).is_file())
 
-            with open(json_path, 'r', encoding='utf-8') as f:
+            with open(json_path, encoding='utf-8') as f:
                 data = json.load(f)
 
             self.assertEqual(len(data), 1)
@@ -459,7 +460,7 @@ type: CHECK
             json_path = extract_to_json(str(audit_path), tmp, config, self.logger)
             self.assertTrue(Path(json_path).is_file())
 
-            with open(json_path, 'r', encoding='utf-8') as f:
+            with open(json_path, encoding='utf-8') as f:
                 data = json.load(f)
 
             # Variable has no description, so it is filtered out; item remains
@@ -494,7 +495,7 @@ class TestEdgeCases(unittest.TestCase):
             json_path = extract_to_json(str(audit_path), tmp, config, self.logger)
             self.assertTrue(Path(json_path).is_file())
 
-            with open(json_path, 'r', encoding='utf-8') as f:
+            with open(json_path, encoding='utf-8') as f:
                 data = json.load(f)
 
             self.assertEqual(len(data), 0)
@@ -520,7 +521,7 @@ class TestEdgeCases(unittest.TestCase):
             json_path = extract_to_json(str(audit_path), tmp, config, self.logger)
             self.assertTrue(Path(json_path).is_file())
 
-            with open(json_path, 'r', encoding='utf-8') as f:
+            with open(json_path, encoding='utf-8') as f:
                 data = json.load(f)
 
             self.assertEqual(len(data), 0)
@@ -551,7 +552,7 @@ another.key: also ignored
             json_path = extract_to_json(str(audit_path), tmp, config, self.logger)
             self.assertTrue(Path(json_path).is_file())
 
-            with open(json_path, 'r', encoding='utf-8') as f:
+            with open(json_path, encoding='utf-8') as f:
                 data = json.load(f)
 
             self.assertEqual(len(data), 1)

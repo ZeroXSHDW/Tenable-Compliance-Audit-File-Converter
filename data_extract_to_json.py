@@ -1,9 +1,11 @@
+import argparse
+import contextlib
+import json
+import logging
 import os
 import re
 import sys
-import json
-import logging
-import argparse
+from typing import Any
 
 from audit_utils import detect_encoding, validate_json_file
 
@@ -55,27 +57,28 @@ def extract_to_json(audit_file: str, output_dir: str, config: dict, logger: logg
         os.makedirs(output_dir, exist_ok=True)
         filename = os.path.splitext(os.path.basename(audit_file))[0]
         json_output = os.path.join(output_dir, f"extracted_data_{filename}.json")
-        
+
         # Safely get debug_dir from config and create log directory BEFORE logger setup
         debug_dir = config.get('directories', {}).get('debug_dir', 'debug')
         log_dir = os.path.join(debug_dir, "audit_logs")
         os.makedirs(log_dir, exist_ok=True)  # Create directory before log file handler
         log_file = os.path.join(log_dir, f"extract_log_{filename}.txt")
-        
+
         # Ensure log directory exists right before creating the file handler
         # (extra safety in case of race conditions or test environment issues)
         os.makedirs(os.path.dirname(log_file), exist_ok=True)
-        
+
         # Set up file-specific logger
         logging_config = config.get('logging', {})
         file_logger = logging.getLogger(f"extract_{filename}")
         # Clear any existing handlers to avoid using stale FileHandlers from previous runs
         file_logger.handlers.clear()
         file_handler = logging.FileHandler(log_file, encoding='utf-8')
-        file_handler.setFormatter(logging.Formatter(logging_config.get('format', '%(asctime)s - %(levelname)s - %(message)s')))
+        log_format = logging_config.get('format', '%(asctime)s - %(levelname)s - %(message)s')
+        file_handler.setFormatter(logging.Formatter(log_format))
         file_logger.addHandler(file_handler)
         file_logger.setLevel(getattr(logging, logging_config.get('level', 'INFO')))
-        
+
         # Read audit file
         encoding, content = detect_encoding(audit_file, file_logger)
         file_logger.info(f"Detected encoding for {audit_file}: {encoding}")
@@ -89,13 +92,13 @@ def extract_to_json(audit_file: str, output_dir: str, config: dict, logger: logg
         in_block = False
         block_type: str = ""
         block_counts = {"custom_item": 0, "item": 0, "variable": 0}
-        
+
         lines = content.splitlines()
         for raw_line in lines:
             line = raw_line.strip()
             if not line or line.startswith('#'):
                 continue
-            
+
             # Start of a block
             block_match = re.match(r'^\s*<(custom_item|item|variable)>\s*$', line)
             if block_match:
@@ -107,7 +110,7 @@ def extract_to_json(audit_file: str, output_dir: str, config: dict, logger: logg
                 current_item = {}
                 current_key = ""
                 continue
-            
+
             # End of a block
             if in_block and re.match(r'^\s*</(custom_item|item|variable)>\s*$', line):
                 if current_item:
@@ -117,7 +120,7 @@ def extract_to_json(audit_file: str, output_dir: str, config: dict, logger: logg
                 current_item = {}
                 current_key = ""
                 continue
-            
+
             # Key-value pair
             if in_block:
                 kv_match = re.match(r'^\s*([a-zA-Z0-9_]+)\s*:\s*(.*)$', line)
@@ -131,31 +134,31 @@ def extract_to_json(audit_file: str, output_dir: str, config: dict, logger: logg
                         current_item[key] = value
                         current_key = key
                     continue
-                
+
                 if not current_key:
                     continue
-                
+
                 # Multi-line value continuation (quoted strings)
                 if line.startswith('"') and line.endswith('"') and len(line) >= 2:
                     current_item[current_key] += " " + line[1:-1]
                     continue
-                
+
                 # Multi-line value continuation (indented lines).
                 # An indented line that is not a key-value pair continues the
                 # previous key's value.
                 if raw_line[:1].isspace():
                     current_item[current_key] += " " + line
                     continue
-        
+
         # Append last item if exists
         if in_block and current_item:
             items.append(current_item)
             block_counts[block_type] += 1
-        
+
         # Filter items by config fields, ensuring 'description' is included
         fields = config.get('fields', [])
         if not fields:
-            fields = ['description'] + sorted(set(k for item in items for k in item.keys() if k != 'description'))
+            fields = ['description', *sorted({k for item in items for k in item if k != 'description'})]
         filtered_items = []
         for item in items:
             filtered_item = {k: item.get(k, "") for k in fields}
@@ -167,32 +170,33 @@ def extract_to_json(audit_file: str, output_dir: str, config: dict, logger: logg
                 if desc_value is None or desc_value == "":
                     continue
             filtered_items.append(filtered_item)
-        
+
         # Write JSON output
         with open(json_output, 'w', encoding='utf-8') as f:
             json.dump(filtered_items, f, indent=4)
-        
+
         # Log results
         file_logger.info(f"Extracted {len(filtered_items)} items to {json_output}")
-        file_logger.info(f"Block counts: custom_item={block_counts['custom_item']}, item={block_counts['item']}, variable={block_counts['variable']}")
-        
+        file_logger.info(
+            "Block counts: custom_item=%s, item=%s, variable=%s",
+            block_counts['custom_item'], block_counts['item'], block_counts['variable']
+        )
+
         # Validate JSON
         if not validate_json_file(json_output, file_logger):
             file_logger.error(f"Generated JSON {json_output} is invalid")
             return ""
-        
+
         file_handler.close()
         return json_output
-    
+
     except Exception as e:
         # Use file_logger if it exists, otherwise fall back to logger
         log_target = file_logger if 'file_logger' in locals() else logger
-        log_target.error(f"Failed to extract {audit_file} to JSON: {str(e)}")
+        log_target.error(f"Failed to extract {audit_file} to JSON: {e!s}")
         if 'file_handler' in locals():
-            try:
+            with contextlib.suppress(Exception):
                 file_handler.close()
-            except Exception:
-                pass
         return ""
 
 def main() -> None:
@@ -202,7 +206,7 @@ def main() -> None:
     parser.add_argument("output_dir", help="Output directory for JSON")
     args = parser.parse_args()
 
-    config = {
+    config: dict[str, Any] = {
         "directories": {"debug_dir": "debug"},
         "fields": [],
         "logging": {
@@ -215,10 +219,10 @@ def main() -> None:
     handler = logging.StreamHandler(sys.stdout)
     handler.setFormatter(logging.Formatter("%(asctime)s - %(levelname)s - %(message)s"))
     logger.addHandler(handler)
-    
+
     debug_dir = config.get('directories', {}).get('debug_dir', 'debug')
     os.makedirs(debug_dir, exist_ok=True)
-    
+
     try:
         json_output = extract_to_json(args.audit_file, args.output_dir, config, logger)
         if json_output:
@@ -227,7 +231,7 @@ def main() -> None:
             print("Extraction failed")
             sys.exit(1)
     except Exception as e:
-        logger.error(f"Execution failed: {str(e)}")
+        logger.error(f"Execution failed: {e!s}")
         sys.exit(1)
 
 if __name__ == "__main__":

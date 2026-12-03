@@ -1,11 +1,17 @@
-import os
-import sys
+import hashlib
 import json
 import logging
+import os
 import re
-import shutil
-import hashlib
-from typing import List, Tuple
+import sys
+
+# Gracefully handle chardet import
+try:
+    import chardet
+    CHARDET_AVAILABLE = True
+except ImportError:
+    chardet = None  # type: ignore
+    CHARDET_AVAILABLE = False
 
 __version__ = "2.3.0"
 __changelog__ = """
@@ -69,7 +75,8 @@ def setup_logger(name: str, log_file: str, config: dict) -> logging.Logger:
         if log_dir:
             os.makedirs(log_dir, exist_ok=True)
         file_handler = logging.FileHandler(log_file, encoding='utf-8')
-        file_handler.setFormatter(logging.Formatter(config.get('logging', {}).get('format', '%(asctime)s - %(levelname)s - %(message)s')))
+        log_format = config.get('logging', {}).get('format', '%(asctime)s - %(levelname)s - %(message)s')
+        file_handler.setFormatter(logging.Formatter(log_format))
         logger.addHandler(file_handler)
 
         console_handler = logging.StreamHandler(sys.stdout)
@@ -85,7 +92,7 @@ def get_config_checksum(config_path: str) -> str:
         with open(config_path, 'rb') as f:
             return hashlib.sha256(f.read()).hexdigest()
     except Exception as e:
-        logger.error(f"Failed to calculate checksum for {config_path}: {str(e)}")
+        logger.error(f"Failed to calculate checksum for {config_path}: {e!s}")
         return ""
 
 
@@ -96,11 +103,11 @@ def cached_config(config_path: str = "config.json") -> dict:
     to eliminate unnecessary disk I/O and temp-file management.
     """
     try:
-        with open(config_path, 'r', encoding='utf-8') as f:
+        with open(config_path, encoding='utf-8') as f:
             config = json.load(f)
         return config
     except Exception as e:
-        raise RuntimeError(f"Failed to load config {config_path}: {str(e)}")
+        raise RuntimeError(f"Failed to load config {config_path}: {e!s}") from e
 
 
 def verify_config_unchanged(config_path: str, original_checksum: str) -> bool:
@@ -111,14 +118,20 @@ def verify_config_unchanged(config_path: str, original_checksum: str) -> bool:
     """
     current_checksum = get_config_checksum(config_path)
     if current_checksum != original_checksum:
-        logger.warning(f"Config file {config_path} modified! Original checksum: {original_checksum}, Current: {current_checksum}")
+        logger.warning(
+            "Config file %s modified! Original checksum: %s, Current: %s",
+            config_path, original_checksum, current_checksum
+        )
         return False
     else:
-        logger.info(f"Config file {config_path} unchanged, checksum: {current_checksum}")
+        logger.info(
+            "Config file %s unchanged, checksum: %s",
+            config_path, current_checksum
+        )
         return True
 
 
-def detect_encoding(file_path: str, logger: logging.Logger) -> Tuple[str, str]:
+def detect_encoding(file_path: str, logger: logging.Logger) -> tuple[str, str]:
     """Detect file encoding and read content."""
     try:
         with open(file_path, 'rb') as f:
@@ -146,22 +159,22 @@ def detect_encoding(file_path: str, logger: logging.Logger) -> Tuple[str, str]:
             content = raw_data.decode('utf-8', errors='ignore')
         return encoding, content
     except Exception as e:
-        logger.error(f"Failed to detect encoding for {file_path}: {str(e)}")
+        logger.error(f"Failed to detect encoding for {file_path}: {e!s}")
         return 'utf-8', ""
 
 
 def validate_json_file(json_file: str, logger: logging.Logger) -> bool:
     """Validate JSON file integrity."""
     try:
-        with open(json_file, 'r', encoding='utf-8') as f:
+        with open(json_file, encoding='utf-8') as f:
             json.load(f)
         return True
-    except (json.JSONDecodeError, IOError) as e:
-        logger.error(f"JSON validation failed for {json_file}: {str(e)}")
+    except (OSError, json.JSONDecodeError) as e:
+        logger.error(f"JSON validation failed for {json_file}: {e!s}")
         return False
 
 
-def update_config_tags(tags: Set[str], config: dict, logger: logging.Logger) -> None:
+def update_config_tags(tags: set[str], config: dict, logger: logging.Logger) -> None:
     """Disabled: No updates to config to protect original config.json."""
     logger.debug(f"Config tag updates disabled to protect config.json. Ignored tags: {tags}")
 

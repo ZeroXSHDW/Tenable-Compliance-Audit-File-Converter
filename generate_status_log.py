@@ -1,11 +1,12 @@
-import os
-import sys
 import glob
 import json
 import logging
+import os
 import re
+import sys
 import time
 from datetime import datetime
+
 from audit_utils import cached_config, setup_logger, validate_json_file
 
 __version__ = "2.2.0"
@@ -46,15 +47,15 @@ def generate_status(output_dir: str, config: dict, logger: logging.Logger) -> No
             return
 
         # Search recursively in subdirectories (json/<platform>/, xlsx/<platform>/)
-        json_files = glob.glob(os.path.join(output_dir, "**", "extracted_data_*.json"), recursive=True)
-        xlsx_files = glob.glob(os.path.join(output_dir, "**", "extracted_*.xlsx"), recursive=True)
-        
+        json_files: list[str] = glob.glob(os.path.join(output_dir, "**", "extracted_data_*.json"), recursive=True)
+        xlsx_files: list[str] = glob.glob(os.path.join(output_dir, "**", "extracted_*.xlsx"), recursive=True)
+
         debug_dir = config.get('directories', {}).get('debug_dir', 'debug')
         # Ensure debug_dir has a default if not set
         if not debug_dir:
             debug_dir = 'debug'
         log_file = os.path.join(debug_dir, "extract_parse_status_log.txt")
-        
+
         # Ensure the directory exists
         os.makedirs(os.path.dirname(log_file), exist_ok=True)
         with open(log_file, 'a', encoding='utf-8') as f:
@@ -62,7 +63,7 @@ def generate_status(output_dir: str, config: dict, logger: logging.Logger) -> No
             f.write(f"Output Directory: {output_dir}\n")
             f.write(f"JSON Files Found: {len(json_files)}\n")
             f.write(f"XLSX Files Found: {len(xlsx_files)}\n")
-            
+
             for json_file in json_files:
                 retry_count = 3
                 for attempt in range(retry_count):
@@ -70,37 +71,46 @@ def generate_status(output_dir: str, config: dict, logger: logging.Logger) -> No
                         if not validate_json_file(json_file, logger):
                             f.write(f"ERROR - Invalid JSON file {json_file}: Invalid format\n")
                             break
-                        
-                        with open(json_file, 'r', encoding='utf-8') as jf:
+
+                        with open(json_file, encoding='utf-8') as jf:
                             items = json.load(jf)
                         item_count = len(items)
                         f.write(f"INFO - JSON file {json_file}: {item_count} items\n")
-                        
+
                         filename = os.path.basename(json_file).replace("extracted_data_", "").replace(".json", "")
                         debug_dir = config.get('directories', {}).get('debug_dir', 'debug')
                         extract_log = os.path.join(debug_dir, "audit_logs", f"extract_log_{filename}.txt")
                         if os.path.exists(extract_log):
-                            with open(extract_log, 'r', encoding='utf-8') as ef:
+                            with open(extract_log, encoding='utf-8') as ef:
                                 content = ef.read()
-                                block_match = re.search(r"Block counts: custom_item=(\d+), item=(\d+), variable=(\d+)", content)
+                                block_match = re.search(
+                                    r"Block counts: custom_item=(\d+), item=(\d+), variable=(\d+)",
+                                    content
+                                )
                                 if block_match:
                                     custom_item_count = int(block_match.group(1))
                                     block_item_count = int(block_match.group(2))
                                     variable_count = int(block_match.group(3))
-                                    f.write(f"INFO - Block counts for {json_file}: custom_item={custom_item_count}, item={block_item_count}, variable={variable_count}, total={custom_item_count + block_item_count + variable_count}\n")
+                                    f.write(
+                                        f"INFO - Block counts for {json_file}: "
+                                        f"custom_item={custom_item_count}, "
+                                        f"item={block_item_count}, "
+                                        f"variable={variable_count}, "
+                                        f"total={custom_item_count + block_item_count + variable_count}"
+                                    )
                                 else:
                                     f.write(f"WARN - No block counts found in {extract_log}\n")
                         else:
                             f.write(f"WARN - Extract log {extract_log} not found\n")
                         break
-                    except (PermissionError, IOError) as e:
+                    except (OSError, PermissionError) as e:
                         if attempt < retry_count - 1:
-                            logger.warning(f"Failed to access {json_file} on attempt {attempt + 1}: {str(e)}. Retrying...")
+                            logger.warning(f"Failed to access {json_file} on attempt {attempt + 1}: {e!s}. Retrying...")
                             time.sleep(1)
                         else:
-                            logger.error(f"Failed to process JSON file {json_file} after {retry_count} attempts: {str(e)}")
-                            f.write(f"ERROR - Failed to process JSON file {json_file}: {str(e)}\n")
-            
+                            logger.error(f"Failed to process JSON file {json_file} after {retry_count} attempts: {e!s}")
+                            f.write(f"ERROR - Failed to process JSON file {json_file}: {e!s}\n")
+
             for xlsx_file in xlsx_files:
                 try:
                     try:
@@ -114,14 +124,14 @@ def generate_status(output_dir: str, config: dict, logger: logging.Logger) -> No
                     row_count = sum(1 for _ in ws.rows) - 1  # Exclude header
                     f.write(f"INFO - XLSX file {xlsx_file}: {row_count} rows\n")
                 except Exception as e:
-                    logger.error(f"Failed to process XLSX file {xlsx_file}: {str(e)}")
-                    f.write(f"ERROR - Invalid XLSX file {xlsx_file}: {str(e)}\n")
-            
+                    logger.error(f"Failed to process XLSX file {xlsx_file}: {e!s}")
+                    f.write(f"ERROR - Invalid XLSX file {xlsx_file}: {e!s}\n")
+
             json_row_total = 0
-            for jf in json_files:
-                if not validate_json_file(jf, logger):
+            for json_file_path in json_files:
+                if not validate_json_file(json_file_path, logger):
                     continue
-                with open(jf, 'r', encoding='utf-8') as jf_handle:
+                with open(json_file_path, encoding='utf-8') as jf_handle:
                     json_row_total += len(json.load(jf_handle))
             xlsx_row_total = 0
             try:
@@ -136,15 +146,15 @@ def generate_status(output_dir: str, config: dict, logger: logging.Logger) -> No
                         wb = openpyxl.load_workbook(xf)
                         xlsx_row_total += sum(1 for _ in wb.active.rows) - 1
                     except Exception as e:
-                        logger.warning(f"Could not read XLSX file {xf}: {str(e)}")
+                        logger.warning(f"Could not read XLSX file {xf}: {e!s}")
             f.write(f"Summary - JSON Files: {len(json_files)}, XLSX Files: {len(xlsx_files)}, "
                     f"Valid Data Rows (json): {json_row_total}, "
                     f"Valid Data Rows (xlsx): {xlsx_row_total}\n")
-        
+
         logger.info(f"Status log appended to {log_file}")
-    
+
     except Exception as e:
-        logger.error(f"Failed to generate status log: {str(e)}")
+        logger.error(f"Failed to generate status log: {e!s}")
 
 def main() -> None:
     """Main function to generate status log."""
@@ -158,7 +168,7 @@ def main() -> None:
         config = cached_config()
         debug_dir = config.get('directories', {}).get('debug_dir', 'debug')
         os.makedirs(debug_dir, exist_ok=True)
-        
+
         logger = setup_logger(
             "status_log",
             os.path.join(debug_dir, "status_log_main_log.txt"),
@@ -166,11 +176,11 @@ def main() -> None:
         )
         logger.info(f"Python version: {sys.version}")
         logger.info(f"Working directory: {os.getcwd()}")
-        
+
         generate_status(args.output_dir, config, logger)
-    
+
     except Exception as e:
-        logger.error(f"Status log generation failed: {str(e)}")
+        logger.error(f"Status log generation failed: {e!s}")
         sys.exit(1)
 
 if __name__ == "__main__":

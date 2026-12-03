@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from audit_parse_detector import detect_missing_keys, detect_audit_fields
+from audit_parse_detector import detect_audit_fields, detect_missing_keys
 from data_extract_to_json import extract_to_json
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "tiny.audit"
@@ -82,8 +82,8 @@ class TestAuditParserMoreTests(unittest.TestCase):
             # Create a file with wrong extension
             wrong_ext_path = Path(tmp) / "test.txt"
             wrong_ext_path.write_text("<item>\ndescription: Test\n</item>")
-            
-            all_keys, missing_keys, unexpected_keys = detect_audit_fields(
+
+            all_keys, _missing_keys, _unexpected_keys = detect_audit_fields(
                 str(wrong_ext_path), {"description", "type"}
             )
             # Should still process the file despite wrong extension
@@ -91,14 +91,14 @@ class TestAuditParserMoreTests(unittest.TestCase):
 
     def test_detect_audit_fields_all_present(self) -> None:
         """Test when all config fields are present in the file."""
-        all_keys, missing_keys, unexpected_keys = detect_audit_fields(
+        _all_keys, missing_keys, _unexpected_keys = detect_audit_fields(
             str(FIXTURE), {"description", "type", "cmd", "value", "file"}
         )
         self.assertEqual(missing_keys, set())
 
     def test_detect_audit_fields_some_missing(self) -> None:
         """Test when some config fields are missing from the file."""
-        all_keys, missing_keys, unexpected_keys = detect_audit_fields(
+        _all_keys, missing_keys, _unexpected_keys = detect_audit_fields(
             str(FIXTURE), {"description", "type", "cmd", "value", "nonexistent_key", "another_missing"}
         )
         self.assertIn("nonexistent_key", missing_keys)
@@ -127,7 +127,7 @@ type: VARIABLE
                 f.write(audit_content)
 
             all_keys, _, _ = detect_audit_fields(str(audit_path), {"description", "type"})
-            
+
             self.assertIn("description", all_keys)
             self.assertIn("type", all_keys)
 
@@ -145,7 +145,7 @@ class TestAuditParserEdgeCases(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             audit_path = Path(tmp) / "empty.audit"
             audit_path.write_text("")
-            
+
             all_keys, missing_keys, unexpected_keys = detect_audit_fields(
                 str(audit_path), {"description", "type"}
             )
@@ -158,8 +158,8 @@ class TestAuditParserEdgeCases(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             audit_path = Path(tmp) / "comments.audit"
             audit_path.write_text("# This is a comment\n# Another comment\n")
-            
-            all_keys, missing_keys, unexpected_keys = detect_audit_fields(
+
+            all_keys, missing_keys, _unexpected_keys = detect_audit_fields(
                 str(audit_path), {"description", "type"}
             )
             self.assertEqual(all_keys, set())
@@ -175,7 +175,7 @@ type: TEST
 invalid-key: should be ignored
 another.key: also ignored
 </item>""")
-            
+
             all_keys, _, _ = detect_audit_fields(
                 str(audit_path), {"description", "type"}
             )

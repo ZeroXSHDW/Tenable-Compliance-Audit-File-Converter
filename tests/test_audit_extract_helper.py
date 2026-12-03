@@ -21,7 +21,7 @@ class TestProcessFile(unittest.TestCase):
     def test_process_file_creates_xlsx(self) -> None:
         """Test that process_file creates an XLSX file."""
         from audit_extract_helper import process_file
-        
+
         with tempfile.TemporaryDirectory() as tmp:
             # Create a valid JSON file
             json_path = Path(tmp) / "test_data.json"
@@ -31,16 +31,16 @@ class TestProcessFile(unittest.TestCase):
             ]
             with open(json_path, 'w', encoding='utf-8') as f:
                 json.dump(test_data, f)
-            
+
             config = {
                 "directories": {"debug_dir": tmp},
                 "fields": ["description", "type", "value"],
                 "output": {"output_format": ["xlsx"], "parallel_processing": False},
                 "logging": {"level": "INFO", "format": "%(message)s"},
             }
-            
+
             process_file(str(json_path), tmp, config, self.logger)
-            
+
             # Check XLSX file was created
             xlsx_files = list(Path(tmp).glob("**/*.xlsx"))
             self.assertGreaterEqual(len(xlsx_files), 1)
@@ -48,7 +48,7 @@ class TestProcessFile(unittest.TestCase):
     def test_process_file_creates_html(self) -> None:
         """Test that process_file creates an HTML file when specified."""
         from audit_extract_helper import process_file
-        
+
         with tempfile.TemporaryDirectory() as tmp:
             # Create a valid JSON file
             json_path = Path(tmp) / "test_data.json"
@@ -57,16 +57,16 @@ class TestProcessFile(unittest.TestCase):
             ]
             with open(json_path, 'w', encoding='utf-8') as f:
                 json.dump(test_data, f)
-            
+
             config = {
                 "directories": {"debug_dir": tmp},
                 "fields": ["description", "type", "value"],
                 "output": {"output_format": ["html"], "parallel_processing": False},
                 "logging": {"level": "INFO", "format": "%(message)s"},
             }
-            
+
             process_file(str(json_path), tmp, config, self.logger)
-            
+
             # Check HTML file was created
             html_files = list(Path(tmp).glob("**/*.html"))
             self.assertGreaterEqual(len(html_files), 1)
@@ -74,7 +74,7 @@ class TestProcessFile(unittest.TestCase):
     def test_process_file_nonexistent_json(self) -> None:
         """Test that process_file handles nonexistent JSON files gracefully."""
         from audit_extract_helper import process_file
-        
+
         with tempfile.TemporaryDirectory() as tmp:
             config = {
                 "directories": {"debug_dir": tmp},
@@ -82,7 +82,7 @@ class TestProcessFile(unittest.TestCase):
                 "output": {"output_format": ["xlsx"], "parallel_processing": False},
                 "logging": {"level": "INFO", "format": "%(message)s"},
             }
-            
+
             # Should not raise an exception
             process_file("/nonexistent/path.json", tmp, config, self.logger)
 
@@ -98,7 +98,7 @@ class TestWriteXlsx(unittest.TestCase):
     def test_write_xlsx_creates_file(self) -> None:
         """Test that write_xlsx creates a valid XLSX file."""
         from audit_extract_helper import write_xlsx
-        
+
         with tempfile.TemporaryDirectory() as tmp:
             xlsx_path = Path(tmp) / "test.xlsx"
             fields = ["description", "type", "value"]
@@ -107,9 +107,9 @@ class TestWriteXlsx(unittest.TestCase):
                 {"description": "Item 2", "type": "TYPE2", "value": "value2"},
             ]
             config = {"output": {"parallel_processing": False}}
-            
+
             write_xlsx(str(xlsx_path), fields, items, config, self.logger)
-            
+
             # Check file exists
             self.assertTrue(xlsx_path.is_file())
 
@@ -125,7 +125,7 @@ class TestWriteHtml(unittest.TestCase):
     def test_write_html_creates_file(self) -> None:
         """Test that write_html creates a valid HTML file."""
         from audit_extract_helper import write_html
-        
+
         with tempfile.TemporaryDirectory() as tmp:
             html_path = Path(tmp) / "test.html"
             fields = ["description", "type", "value"]
@@ -133,14 +133,14 @@ class TestWriteHtml(unittest.TestCase):
                 {"description": "Item 1", "type": "TYPE1", "value": "value1"},
             ]
             config = {}
-            
+
             write_html(str(html_path), fields, items, config, self.logger)
-            
+
             # Check file exists
             self.assertTrue(html_path.is_file())
-            
+
             # Check content
-            with open(html_path, 'r', encoding='utf-8') as f:
+            with open(html_path, encoding='utf-8') as f:
                 content = f.read()
             self.assertIn("<table>", content)
             self.assertIn("Item 1", content)
@@ -148,7 +148,7 @@ class TestWriteHtml(unittest.TestCase):
     def test_write_html_sanitizes_control_chars(self) -> None:
         """Test that write_html sanitizes control characters in cell values."""
         from audit_extract_helper import write_html
-        
+
         with tempfile.TemporaryDirectory() as tmp:
             html_path = Path(tmp) / "test.html"
             fields = ["description", "type", "value"]
@@ -156,12 +156,12 @@ class TestWriteHtml(unittest.TestCase):
                 {"description": "Item with\x00null byte", "type": "TYPE\x01control", "value": "value\x02"},
             ]
             config = {}
-            
+
             write_html(str(html_path), fields, items, config, self.logger)
-            
+
             # Check file exists and content is valid
             self.assertTrue(html_path.is_file())
-            with open(html_path, 'r', encoding='utf-8') as f:
+            with open(html_path, encoding='utf-8') as f:
                 content = f.read()
             # Control characters should be sanitized
             self.assertNotIn("\x00", content)
@@ -174,7 +174,7 @@ class TestWriteHtml(unittest.TestCase):
     def test_write_html_escapes_html_entities(self) -> None:
         """Test that write_html properly escapes HTML entities."""
         from audit_extract_helper import write_html
-        
+
         with tempfile.TemporaryDirectory() as tmp:
             html_path = Path(tmp) / "test.html"
             fields = ["description"]
@@ -182,10 +182,10 @@ class TestWriteHtml(unittest.TestCase):
                 {"description": "<script>alert('xss')</script>"},
             ]
             config = {}
-            
+
             write_html(str(html_path), fields, items, config, self.logger)
-            
-            with open(html_path, 'r', encoding='utf-8') as f:
+
+            with open(html_path, encoding='utf-8') as f:
                 content = f.read()
             # HTML should be escaped
             self.assertIn("&lt;script&gt;", content)
@@ -203,26 +203,25 @@ class TestEnsureDependencies(unittest.TestCase):
     def test_ensure_dependencies_html_format(self) -> None:
         """Test ensure_dependencies with html format (always available)."""
         from audit_extract_helper import ensure_dependencies
-        
+
         # html is built-in, should not raise
         ensure_dependencies(self.logger, ["html"])
 
     def test_ensure_dependencies_xlsx_format(self) -> None:
         """Test ensure_dependencies with xlsx format."""
+        import contextlib
+
         from audit_extract_helper import ensure_dependencies
-        
+
         # openpyxl might not be installed in test env, but function should not error
         # on the html check
-        try:
+        with contextlib.suppress(ImportError):
             ensure_dependencies(self.logger, ["xlsx"])
-        except ImportError:
-            # Expected if openpyxl is not installed
-            pass
 
 
 class TestWriteXlsxSanitization(unittest.TestCase):
     """Tests for write_xlsx sanitization of cell values."""
-    
+
     def setUp(self):
         """Set up test fixtures."""
         self.logger = logging.getLogger("test_write_xlsx_sanitization")
@@ -231,7 +230,7 @@ class TestWriteXlsxSanitization(unittest.TestCase):
     def test_write_xlsx_sanitizes_null_bytes(self) -> None:
         """Test that write_xlsx sanitizes null bytes in cell values."""
         from audit_extract_helper import write_xlsx
-        
+
         with tempfile.TemporaryDirectory() as tmp:
             xlsx_path = Path(tmp) / "test.xlsx"
             fields = ["description", "type", "value"]
@@ -240,16 +239,16 @@ class TestWriteXlsxSanitization(unittest.TestCase):
                 {"description": "Item with\x01control char", "type": "TYPE2", "value": "value2"},
             ]
             config = {"output": {"parallel_processing": False}}
-            
+
             write_xlsx(str(xlsx_path), fields, items, config, self.logger)
-            
+
             # Check file exists
             self.assertTrue(xlsx_path.is_file())
 
     def test_write_xlsx_sanitizes_control_chars(self) -> None:
         """Test that write_xlsx sanitizes control characters in cell values."""
         from audit_extract_helper import write_xlsx
-        
+
         with tempfile.TemporaryDirectory() as tmp:
             xlsx_path = Path(tmp) / "test.xlsx"
             fields = ["description", "type", "value"]
@@ -257,9 +256,9 @@ class TestWriteXlsxSanitization(unittest.TestCase):
                 {"description": "Item\x07bell\x08backspace", "type": "TYPE1", "value": "value1"},
             ]
             config = {"output": {"parallel_processing": False}}
-            
+
             write_xlsx(str(xlsx_path), fields, items, config, self.logger)
-            
+
             # Check file exists
             self.assertTrue(xlsx_path.is_file())
 
@@ -275,30 +274,30 @@ class TestWriteXlsxEdgeCases(unittest.TestCase):
     def test_write_xlsx_empty_items(self) -> None:
         """Test write_xlsx with empty items list."""
         from audit_extract_helper import write_xlsx
-        
+
         with tempfile.TemporaryDirectory() as tmp:
             xlsx_path = Path(tmp) / "test.xlsx"
             fields = ["description", "type", "value"]
             items = []
             config = {"output": {"parallel_processing": False}}
-            
+
             write_xlsx(str(xlsx_path), fields, items, config, self.logger)
-            
+
             # Check file exists and has headers only
             self.assertTrue(xlsx_path.is_file())
 
     def test_write_xlsx_empty_fields(self) -> None:
         """Test write_xlsx with empty fields list."""
         from audit_extract_helper import write_xlsx
-        
+
         with tempfile.TemporaryDirectory() as tmp:
             xlsx_path = Path(tmp) / "test.xlsx"
             fields = []
             items = [{"description": "Test", "type": "TEST"}]
             config = {"output": {"parallel_processing": False}}
-            
+
             write_xlsx(str(xlsx_path), fields, items, config, self.logger)
-            
+
             # Check file exists and is empty (no headers)
             self.assertTrue(xlsx_path.is_file())
 
@@ -314,18 +313,18 @@ class TestWriteHtmlEdgeCases(unittest.TestCase):
     def test_write_html_empty_items(self) -> None:
         """Test write_html with empty items list."""
         from audit_extract_helper import write_html
-        
+
         with tempfile.TemporaryDirectory() as tmp:
             html_path = Path(tmp) / "test.html"
             fields = ["description", "type", "value"]
             items = []
             config = {}
-            
+
             write_html(str(html_path), fields, items, config, self.logger)
-            
+
             # Check file exists and has headers only
             self.assertTrue(html_path.is_file())
-            with open(html_path, 'r', encoding='utf-8') as f:
+            with open(html_path, encoding='utf-8') as f:
                 content = f.read()
             self.assertIn("<table>", content)
             self.assertIn("<th>description</th>", content)
@@ -335,18 +334,18 @@ class TestWriteHtmlEdgeCases(unittest.TestCase):
     def test_write_html_empty_fields(self) -> None:
         """Test write_html with empty fields list."""
         from audit_extract_helper import write_html
-        
+
         with tempfile.TemporaryDirectory() as tmp:
             html_path = Path(tmp) / "test.html"
             fields = []
             items = [{"description": "Test", "type": "TEST"}]
             config = {}
-            
+
             write_html(str(html_path), fields, items, config, self.logger)
-            
+
             # Check file exists and is empty (no headers)
             self.assertTrue(html_path.is_file())
-            with open(html_path, 'r', encoding='utf-8') as f:
+            with open(html_path, encoding='utf-8') as f:
                 content = f.read()
             self.assertIn("<table>", content)
             self.assertNotIn("<th>", content)  # No headers
@@ -363,22 +362,22 @@ class TestProcessFileEdgeCases(unittest.TestCase):
     def test_process_file_empty_json(self) -> None:
         """Test process_file with empty JSON array."""
         from audit_extract_helper import process_file
-        
+
         with tempfile.TemporaryDirectory() as tmp:
             json_path = Path(tmp) / "empty.json"
             with open(json_path, 'w', encoding='utf-8') as f:
                 json.dump([], f)
-            
+
             config = {
                 "directories": {"debug_dir": tmp},
                 "fields": ["description", "type", "value"],
                 "output": {"output_format": ["xlsx"], "parallel_processing": False},
                 "logging": {"level": "INFO", "format": "%(message)s"},
             }
-            
+
             # Should not raise, just return early
             process_file(str(json_path), tmp, config, self.logger)
-            
+
             # No XLSX file should be created since there are no items
             xlsx_files = list(Path(tmp).glob("**/*.xlsx"))
             self.assertEqual(len(xlsx_files), 0)
