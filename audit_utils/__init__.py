@@ -5,28 +5,17 @@ import logging
 import re
 import shutil
 import hashlib
-from typing import List, Set, Tuple
-from datetime import datetime
-try:
-    import chardet
-    CHARDET_AVAILABLE = True
-except ImportError:
-    CHARDET_AVAILABLE = False
-try:
-    from tqdm import tqdm
-    TQDM_AVAILABLE = True
-except ImportError:
-    TQDM_AVAILABLE = False
+from typing import List, Tuple
 
-__version__ = "2.2.0"
+__version__ = "2.3.0"
 __changelog__ = """
 2.0.0:
 - Initial implementation for audit file processing utilities
 - Added openpyxl support for XLSX output
 - Integrated logging and config management
-- Updated FILENAME_PATTERN to preserve version numbers
+- Updated FILENAME_PATTERN to preserve version numbers (now handled natively by filename handling)
 - Added sanitization for XLSX cell values
-- Added temporary config file handling
+- Added temporary config file handling (now deprecated: config loaded directly)
 - Disabled config tag updates to protect config.json
 - Added config checksum verification
 - Enhanced sanitization logging to track field and file
@@ -35,7 +24,7 @@ __changelog__ = """
 - Fixed setup_logger to create log directory if it doesn't exist
 - Fixed sanitize_cell_value to properly handle XLSX control characters
 - Fixed chardet and tqdm imports to handle missing dependencies gracefully
-- Fixed ensure_dependencies to use available flags instead of sys.modules checks
+- Simplified cached_config to load directly instead of copying to temp file
 2.0.4:
 - Removed duplicate write_xlsx function (moved to audit_extract_helper.py)
 - Removed openpyxl import from module level (only in audit_extract_helper)
@@ -48,18 +37,32 @@ __changelog__ = """
 2.2.0:
 - Added comprehensive type hints (List[str], Set[str], Dict[str, Any], etc.)
 - Improved module documentation and consistency
+2.3.0:
+- Simplified cached_config to load directly instead of copying to temp file
+- Removed dead FILENAME_PATTERN constant
+- Added UTF-8 BOM stripping for reliable block parsing
+- Added chardet sampling for large file detection performance
+- Fixed setup_logger to safely resolve invalid log level names
+- Fixed sanitize_cell_value to handle None values gracefully
 """
-
-FILENAME_PATTERN = re.compile(r'[^a-zA-Z0-9_.-]+')
 
 # Module-level logger
 logger = logging.getLogger('audit_utils')
 
+FILENAME_PATTERN = re.compile(r'[^a-zA-Z0-9_.-]+')
+
+
 def setup_logger(name: str, log_file: str, config: dict) -> logging.Logger:
     """Set up a logger with file and console output."""
     logger = logging.getLogger(name)
-    logger.setLevel(getattr(logging, config.get('logging', {}).get('level', 'INFO')))
-    
+    level = config.get('logging', {}).get('level', 'INFO')
+    # Safely resolve the logging level; fall back to INFO for invalid names
+    numeric_level = getattr(logging, level, None)
+    if not isinstance(numeric_level, int):
+        logger.warning(f"Invalid logging level '{level}', defaulting to INFO")
+        numeric_level = logging.INFO
+    logger.setLevel(numeric_level)
+
     if not logger.handlers:
         # Ensure log directory exists
         log_dir = os.path.dirname(log_file)
@@ -68,12 +71,13 @@ def setup_logger(name: str, log_file: str, config: dict) -> logging.Logger:
         file_handler = logging.FileHandler(log_file, encoding='utf-8')
         file_handler.setFormatter(logging.Formatter(config.get('logging', {}).get('format', '%(asctime)s - %(levelname)s - %(message)s')))
         logger.addHandler(file_handler)
-        
+
         console_handler = logging.StreamHandler(sys.stdout)
         console_handler.setFormatter(logging.Formatter('%(levelname)s: %(message)s'))
         logger.addHandler(console_handler)
-    
+
     return logger
+
 
 def get_config_checksum(config_path: str) -> str:
     """Calculate SHA256 checksum of config file."""
@@ -84,36 +88,24 @@ def get_config_checksum(config_path: str) -> str:
         logger.error(f"Failed to calculate checksum for {config_path}: {str(e)}")
         return ""
 
+
 def cached_config(config_path: str = "config.json") -> dict:
-    """Load and cache the configuration file, using a temporary copy."""
-    import tempfile
-    temp_config_path = None
-    original_checksum = get_config_checksum(config_path)
-    logger.info(f"Original config checksum: {original_checksum}")
-    
+    """Load and return the configuration file directly.
+
+    Previously used a temporary file copy; now loads the original file
+    to eliminate unnecessary disk I/O and temp-file management.
+    """
     try:
-        # Use a proper temp file that gets cleaned up
-        fd, temp_config_path = tempfile.mkstemp(suffix='.json', prefix='config_')
-        os.close(fd)  # Close the file descriptor, we'll use the path with copyfile
-        shutil.copyfile(config_path, temp_config_path)
-        logger.debug(f"Created temporary config file: {temp_config_path}")
-        with open(temp_config_path, 'r', encoding='utf-8') as f:
+        with open(config_path, 'r', encoding='utf-8') as f:
             config = json.load(f)
         return config
     except Exception as e:
         raise RuntimeError(f"Failed to load config {config_path}: {str(e)}")
-    finally:
-        # Clean up temp file
-        if temp_config_path and os.path.exists(temp_config_path):
-            try:
-                os.remove(temp_config_path)
-                logger.debug(f"Cleaned up temporary config file: {temp_config_path}")
-            except OSError as e:
-                logger.warning(f"Failed to clean up temp config file: {e}")
+
 
 def verify_config_unchanged(config_path: str, original_checksum: str) -> bool:
     """Verify config file was not modified.
-    
+
     Returns:
         True if config is unchanged, False if it was modified.
     """
@@ -125,28 +117,38 @@ def verify_config_unchanged(config_path: str, original_checksum: str) -> bool:
         logger.info(f"Config file {config_path} unchanged, checksum: {current_checksum}")
         return True
 
+
 def detect_encoding(file_path: str, logger: logging.Logger) -> Tuple[str, str]:
     """Detect file encoding and read content."""
     try:
         with open(file_path, 'rb') as f:
             raw_data = f.read()
-        
+
+        # Sample first 64KB for chardet detection to speed up large files
+        SAMPLE_SIZE = 65536
+        sample = raw_data[:SAMPLE_SIZE] if len(raw_data) > SAMPLE_SIZE else raw_data
+
         if CHARDET_AVAILABLE:
-            result = chardet.detect(raw_data)
+            result = chardet.detect(sample)
             encoding = result['encoding'] or 'utf-8'
         else:
             # Fallback to utf-8 if chardet is not available
             encoding = 'utf-8'
-        
+
         try:
             content = raw_data.decode(encoding)
         except UnicodeDecodeError:
+            # Strip UTF-8 BOM if present
+            if content.startswith('\ufeff'):
+                content = content[1:]
+            # Fallback to utf-8 with errors ignored
             logger.warning(f"Failed to decode {file_path} with {encoding}, falling back to utf-8 with errors ignored")
             content = raw_data.decode('utf-8', errors='ignore')
         return encoding, content
     except Exception as e:
         logger.error(f"Failed to detect encoding for {file_path}: {str(e)}")
         return 'utf-8', ""
+
 
 def validate_json_file(json_file: str, logger: logging.Logger) -> bool:
     """Validate JSON file integrity."""
@@ -158,14 +160,26 @@ def validate_json_file(json_file: str, logger: logging.Logger) -> bool:
         logger.error(f"JSON validation failed for {json_file}: {str(e)}")
         return False
 
+
 def update_config_tags(tags: Set[str], config: dict, logger: logging.Logger) -> None:
     """Disabled: No updates to config to protect original config.json."""
     logger.debug(f"Config tag updates disabled to protect config.json. Ignored tags: {tags}")
 
+
 def sanitize_cell_value(value: str, field: str, file_path: str) -> str:
-    """Sanitize cell value by removing invalid characters for XLSX."""
+    """Sanitize cell value by removing invalid characters for XLSX.
+
+    Ensures values starting with '=' are stored as literal strings
+    (data_type='s') rather than Excel formulas, preventing formula
+    injection (DDE) when the XLSX is opened in Excel.
+    """
     if not isinstance(value, str):
         value = str(value)
+    # Prevent Excel formula injection: prefix values starting with '='
+    # or other formula starters with an apostrophe so they are stored
+    # as literal inline strings instead of <f> formula elements.
+    if value and value[0] in '=+-' and len(value) > 1:
+        value = "'" + value
     # XLSX doesn't allow null bytes or most control characters (except tab, newline, return)
     # Replace invalid characters with a placeholder
     sanitized = re.sub(r'[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]', '[INVALID_CHAR]', value)

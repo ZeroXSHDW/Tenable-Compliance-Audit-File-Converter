@@ -2,10 +2,10 @@ import os
 import re
 import sys
 import logging
-from typing import Set, Tuple
+
 from audit_utils import detect_encoding
 
-__version__ = "2.2.0"
+__version__ = "2.3.0"
 __changelog__ = """
 2.0.0:
 - Initial implementation for detecting keys in audit files
@@ -23,9 +23,11 @@ __changelog__ = """
 - Added comprehensive type hints (Dict[str, Any], etc.)
 - Added edge case tests for empty files, comments, invalid keys
 - Improved documentation
+2.3.0:
+- Modernized type annotations to PEP 585 builtin generics
 """
 
-def detect_audit_fields(audit_file: str, config_fields: Set[str]) -> Tuple[Set[str], Set[str], Set[str]]:
+def detect_audit_fields(audit_file: str, config_fields: set[str]) -> tuple[set[str], set[str], set[str]]:
     """Detect fields in an audit file and compare with config fields.
     
     Returns:
@@ -45,7 +47,7 @@ def detect_audit_fields(audit_file: str, config_fields: Set[str]) -> Tuple[Set[s
         logger.debug(f"Detected encoding for {audit_file}: {encoding}")
         
         # Extract keys
-        all_keys: Set[str] = set()
+        all_keys: set[str] = set()
         lines = content.splitlines()
         in_block = False
         
@@ -85,7 +87,7 @@ def detect_audit_fields(audit_file: str, config_fields: Set[str]) -> Tuple[Set[s
         return set(), set(), set()
 
 # Keep old function name for backward compatibility
-def detect_missing_keys(audit_file: str, config_fields: Set[str]) -> Tuple[Set[str], Set[str]]:
+def detect_missing_keys(audit_file: str, config_fields: set[str]) -> tuple[set[str], set[str]]:
     """Detect keys in an audit file and compare with config fields.
     
     Deprecated: Use detect_audit_fields() instead.

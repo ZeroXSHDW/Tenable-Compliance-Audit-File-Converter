@@ -1,0 +1,46 @@
+# Tool configuration for the Tenable Compliance Audit File Converter.
+# The project is a set of top-level scripts (not an installable package),
+# so only tool settings live here.
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["output files", "debug", "audit files"]
+
+[tool.ruff.lint]
+select = [
+    "E",      # pycodestyle errors
+    "W",      # pycodestyle warnings
+    "F",      # pyflakes
+    "I",      # isort
+    "B",      # flake8-bugbear
+    "UP",     # pyupgrade
+    "SIM",    # flake8-simplify
+    "C4",     # flake8-comprehensions
+    "RUF",    # ruff-specific rules
+]
+ignore = [
+    # The pipeline intentionally uses broad `except Exception` at task
+    # boundaries so that one bad audit file cannot abort a batch run.
+    "BLE001",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Test files use fixtures/templates with long literal strings.
+"tests/*" = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-q"
+
+[tool.mypy]
+python_version = "3.11"
+ignore_missing_imports = true
+# Type hints are enforced on the pipeline modules; tests are progressively
+# typed and are excluded from the strict check in CI.
+exclude = ["tests/"]
+
+[[tool.mypy.overrides]]
+module = "tests.*"
+ignore_errors = true

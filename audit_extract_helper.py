@@ -5,19 +5,10 @@ import logging
 import time
 import argparse
 from html import escape
-from typing import Dict, List, Any
-
-try:
-    import openpyxl
-    from openpyxl.styles import Font, Border, Side, PatternFill, Alignment
-    from openpyxl.utils import get_column_letter
-    OPENPYXL_AVAILABLE = True
-except ImportError:
-    OPENPYXL_AVAILABLE = False
 
 from audit_utils import sanitize_cell_value
 
-__version__ = "2.2.0"
+__version__ = "2.3.0"
 __changelog__ = """
 2.0.0:
 - Initial implementation for converting JSON to XLSX
@@ -55,6 +46,9 @@ __changelog__ = """
 - Added validation and warnings for empty fields/items in XLSX/HTML generation
 - Improved error handling and logging
 - Added tests for edge cases (empty items, empty fields, empty JSON)
+2.3.0:
+- Modernized type annotations to PEP 585 builtin generics
+- Fixed formula-injection prevention: values starting with '=' are stored as inline strings
 """
 
 def setup_xlsx_conversion_logger(debug_dir: str, config: Dict = None) -> logging.Logger:

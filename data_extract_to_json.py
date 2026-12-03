@@ -4,10 +4,10 @@ import sys
 import json
 import logging
 import argparse
-from typing import Dict, List, Set
+
 from audit_utils import detect_encoding, validate_json_file
 
-__version__ = "2.2.0"
+__version__ = "2.3.0"
 __changelog__ = """
 2.0.0:
 - Initial implementation for extracting audit files to JSON
@@ -34,22 +34,26 @@ __changelog__ = """
 - Improved description filtering to explicitly check for None/empty string
 - Added comprehensive type hints
 - Improved error handling and logging
+2.3.0:
+- Fixed filename handling to use os.path.splitext instead of str.replace
+- Stripped UTF-8 BOM so the first block is parsed reliably
+- Modernized type annotations to PEP 585 builtin generics
 """
 
 def is_valid_key(key: str) -> bool:
     """Check if a key is valid for inclusion in JSON."""
     return bool(re.match(r'^[a-zA-Z0-9_]+$', key))
 
-def extract_to_json(audit_file: str, output_dir: str, config: Dict, logger: logging.Logger) -> str:
+def extract_to_json(audit_file: str, output_dir: str, config: dict, logger: logging.Logger) -> str:
     """Extract audit file content to JSON."""
     try:
         # Validate input
         if not os.path.isfile(audit_file):
             logger.error(f"Audit file {audit_file} does not exist")
             return ""
-        
+
         os.makedirs(output_dir, exist_ok=True)
-        filename = os.path.basename(audit_file).replace(".audit", "")
+        filename = os.path.splitext(os.path.basename(audit_file))[0]
         json_output = os.path.join(output_dir, f"extracted_data_{filename}.json")
         
         # Safely get debug_dir from config and create log directory BEFORE logger setup
@@ -75,10 +79,12 @@ def extract_to_json(audit_file: str, output_dir: str, config: Dict, logger: logg
         # Read audit file
         encoding, content = detect_encoding(audit_file, file_logger)
         file_logger.info(f"Detected encoding for {audit_file}: {encoding}")
-        
+        # Strip a UTF-8 BOM so the first block tag is parsed reliably
+        content = content.lstrip('\ufeff')
+
         # Parse audit file
-        items: List[Dict] = []
-        current_item: Dict = {}
+        items: list[dict] = []
+        current_item: dict = {}
         current_key: str = ""
         in_block = False
         block_type: str = ""
