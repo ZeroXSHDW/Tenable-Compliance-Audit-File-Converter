@@ -66,7 +66,7 @@ class TestDetectEncoding(unittest.TestCase):
         """Test detect_encoding with a nonexistent file returns empty content."""
         from audit_utils import detect_encoding
 
-        encoding, content = detect_encoding("/nonexistent/file.txt", self.logger)
+        _encoding, content = detect_encoding("/nonexistent/file.txt", self.logger)
 
         self.assertEqual(content, "")
 
