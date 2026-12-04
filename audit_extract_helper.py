@@ -123,6 +123,8 @@ def write_xlsx(
     try:
         wb = openpyxl.Workbook()
         ws = wb.active
+        if ws is None:
+            ws = wb.create_sheet()
         ws.title = "Audit Data"
 
         # Define styles

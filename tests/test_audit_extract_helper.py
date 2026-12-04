@@ -198,7 +198,7 @@ class TestWriteHtml(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             html_path = Path(tmp) / "test.html"
             fields = ["description"]
-            items = [{"description": "Vérification café – résumé"}]
+            items = [{"description": "Vérification café - résumé"}]
             config = {}
 
             write_html(str(html_path), fields, items, config, self.logger)
@@ -206,7 +206,7 @@ class TestWriteHtml(unittest.TestCase):
             with open(html_path, encoding='utf-8') as f:
                 content = f.read()
             self.assertIn('<meta charset="utf-8">', content)
-            self.assertIn("Vérification café – résumé", content)
+            self.assertIn("Vérification café - résumé", content)
 
 
 class TestEnsureDependencies(unittest.TestCase):
