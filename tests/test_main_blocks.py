@@ -1,6 +1,7 @@
 """Tests for main() blocks and high-level execution paths to improve coverage."""
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import os
@@ -100,7 +101,7 @@ class TestExecuteAllScriptsMain(unittest.TestCase):
 
     def test_main_with_invalid_logging_level(self) -> None:
         """Test main() handles invalid logging level gracefully."""
-        from execute_all_scripts import main, create_default_config
+        from execute_all_scripts import main
 
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
@@ -173,7 +174,7 @@ class TestExecuteAllScriptsHelpers(unittest.TestCase):
                 }
             }
 
-            logger = setup_logging(tmp, config)
+            setup_logging(tmp, config)
 
             self.assertEqual(logging.getLogger("execute_all").level, logging.DEBUG)
 
@@ -290,7 +291,6 @@ class TestGenerateStatusLogMain(unittest.TestCase):
 
     def test_main_with_output_dir(self) -> None:
         """Test main() with valid output directory."""
-        from generate_status_log import generate_status
 
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
@@ -330,7 +330,7 @@ class TestGenerateStatusLogMain(unittest.TestCase):
 
     def test_main_with_verbose_flag(self) -> None:
         """Test main() with --verbose flag."""
-        from generate_status_log import main
+        import generate_status_log
 
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
@@ -356,10 +356,8 @@ class TestGenerateStatusLogMain(unittest.TestCase):
             try:
                 sys.argv = ["generate_status_log.py", str(tmp), "--verbose"]
 
-                try:
+                with contextlib.suppress(SystemExit):
                     generate_status_log.main()
-                except SystemExit:
-                    pass
             finally:
                 if original_config is not None:
                     with open(config_path, "w") as f:
@@ -369,7 +367,7 @@ class TestGenerateStatusLogMain(unittest.TestCase):
 
     def test_main_creates_fallback_logger(self) -> None:
         """Test main() creates fallback logger when config loading fails."""
-        from generate_status_log import main
+        import generate_status_log
 
         with tempfile.TemporaryDirectory() as tmp:
             # Create invalid config to trigger fallback logger
@@ -554,15 +552,13 @@ class TestAuditParseDetectorMain(unittest.TestCase):
         sys.argv = ["audit_parse_detector.py", "/nonexistent/file.audit"]
 
         # Should catch exception and exit
-        try:
+        with contextlib.suppress(SystemExit):
             main()
-        except SystemExit:
-            pass
 
     def test_main_with_generic_exception(self) -> None:
         """Test main() handles generic exceptions."""
+
         from audit_parse_detector import main
-        import logging
 
         # Set up logger with invalid state to trigger exception
         sys.argv = ["audit_parse_detector.py", str(FIXTURE)]
@@ -657,7 +653,7 @@ class TestDataExtractToJsonMain(unittest.TestCase):
 
                 try:
                     main()
-                except SystemExit as e:
+                except SystemExit:
                     # Should exit with code 1 due to failure
                     pass
             finally:
