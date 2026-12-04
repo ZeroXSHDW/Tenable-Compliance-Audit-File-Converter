@@ -90,11 +90,9 @@ class TestExecuteAllScriptsMain(unittest.TestCase):
             sys.argv = ["execute_all_scripts.py", str(audit_dir), str(output_dir)]
 
             # Should not raise even without config
-            try:
-                main()
-            except (FileNotFoundError, RuntimeError):
+            with contextlib.suppress(FileNotFoundError, RuntimeError):
                 # Expected if no audit files match pattern
-                pass
+                main()
 
             # Default config should have been created
             self.assertTrue((Path(tmp) / "config.json").exists())
@@ -383,11 +381,9 @@ class TestGenerateStatusLogMain(unittest.TestCase):
 
             try:
                 sys.argv = ["generate_status_log.py", str(tmp)]
-                try:
-                    generate_status_log.main()
-                except (SystemExit, TypeError):
+                with contextlib.suppress(SystemExit, TypeError):
                     # Expected due to invalid config
-                    pass
+                    generate_status_log.main()
             finally:
                 if original_config is not None:
                     with open(config_path, "w") as f:
@@ -651,11 +647,9 @@ class TestDataExtractToJsonMain(unittest.TestCase):
                 # Use a nonexistent file to trigger failure
                 sys.argv = ["data_extract_to_json.py", "/nonexistent/file.audit", tmp]
 
-                try:
-                    main()
-                except SystemExit:
+                with contextlib.suppress(SystemExit):
                     # Should exit with code 1 due to failure
-                    pass
+                    main()
             finally:
                 if original_config is not None:
                     with open(config_path, "w") as f:

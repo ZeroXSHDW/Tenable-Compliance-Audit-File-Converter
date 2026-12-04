@@ -127,10 +127,7 @@ def generate_status(output_dir: str, config: dict, logger: logging.Logger) -> No
                         continue
                     wb = openpyxl.load_workbook(xlsx_file)
                     ws = wb.active
-                    if ws is None:
-                        row_count = 0
-                    else:
-                        row_count = sum(1 for _ in ws.rows) - 1  # Exclude header
+                    row_count = 0 if ws is None else sum(1 for _ in ws.rows) - 1  # Exclude header
                     f.write(f"INFO - XLSX file {xlsx_file}: {row_count} rows\n")
                 except Exception as e:
                     logger.error(f"Failed to process XLSX file {xlsx_file}: {e!s}")
