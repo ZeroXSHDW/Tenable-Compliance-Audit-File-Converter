@@ -7,9 +7,9 @@ import re
 import sys
 from typing import Any
 
-from audit_utils import detect_encoding, validate_json_file
+from audit_utils import detect_encoding, make_file_logger, validate_json_file
 
-__version__ = "2.3.1"
+__version__ = "2.3.2"
 __changelog__ = """
 2.0.0:
 - Initial implementation for extracting audit files to JSON
@@ -44,7 +44,19 @@ __changelog__ = """
 - Fixed invalid logging level names crashing extraction with AttributeError
   (now falls back to INFO, consistent with audit_utils.setup_logger)
 - Closed the file logger handler on the invalid-JSON early-return path
+2.3.2:
+- Refactored per-file logger setup to use the centralized
+  audit_utils.make_file_logger helper (removes duplicated handler code)
+- Added close_file_logger helper for safe handler teardown
 """
+
+def close_file_logger(file_logger: logging.Logger) -> None:
+    """Close and remove all handlers on a per-file logger."""
+    for handler in list(file_logger.handlers):
+        with contextlib.suppress(Exception):
+            handler.close()
+        file_logger.removeHandler(handler)
+
 
 def is_valid_key(key: str) -> bool:
     """Check if a key is valid for inclusion in JSON."""
@@ -72,22 +84,12 @@ def extract_to_json(audit_file: str, output_dir: str, config: dict, logger: logg
         # (extra safety in case of race conditions or test environment issues)
         os.makedirs(os.path.dirname(log_file), exist_ok=True)
 
-        # Set up file-specific logger
-        logging_config = config.get('logging', {})
-        file_logger = logging.getLogger(f"extract_{filename}")
-        # Clear any existing handlers to avoid using stale FileHandlers from previous runs
-        file_logger.handlers.clear()
-        file_handler = logging.FileHandler(log_file, encoding='utf-8')
-        log_format = logging_config.get('format', '%(asctime)s - %(levelname)s - %(message)s')
-        file_handler.setFormatter(logging.Formatter(log_format))
-        file_logger.addHandler(file_handler)
-
-        # Safely resolve the logging level; fall back to INFO for invalid names
-        level = logging_config.get('level', 'INFO')
-        numeric_level = getattr(logging, level, None)
-        if not isinstance(numeric_level, int):
-            numeric_level = logging.INFO
-        file_logger.setLevel(numeric_level)
+        # Set up file-specific logger (centralized helper; clears stale handlers)
+        file_logger = make_file_logger(
+            f"extract_{filename}",
+            log_file,
+            config.get('logging', {}),
+        )
 
         # Read audit file
         encoding, content = detect_encoding(audit_file, file_logger)
@@ -195,19 +197,18 @@ def extract_to_json(audit_file: str, output_dir: str, config: dict, logger: logg
         # Validate JSON
         if not validate_json_file(json_output, file_logger):
             file_logger.error(f"Generated JSON {json_output} is invalid")
-            file_handler.close()
+            close_file_logger(file_logger)
             return ""
 
-        file_handler.close()
+        close_file_logger(file_logger)
         return json_output
 
     except Exception as e:
         # Use file_logger if it exists, otherwise fall back to logger
         log_target = file_logger if 'file_logger' in locals() else logger
         log_target.error(f"Failed to extract {audit_file} to JSON: {e!s}")
-        if 'file_handler' in locals():
-            with contextlib.suppress(Exception):
-                file_handler.close()
+        if 'file_logger' in locals():
+            close_file_logger(file_logger)
         return ""
 
 def main() -> None:

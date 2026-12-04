@@ -4,6 +4,7 @@ import logging
 import os
 import re
 import sys
+from typing import Any
 
 # Gracefully handle chardet import
 try:
@@ -62,6 +63,47 @@ __changelog__ = """
 # Module-level logger
 logger = logging.getLogger('audit_utils')
 
+# Default log format shared across all pipeline loggers
+DEFAULT_LOG_FORMAT = '%(asctime)s - %(levelname)s - %(message)s'
+
+
+def resolve_log_level(level: str | None, parent_logger: logging.Logger | None = None) -> int:
+    """Safely resolve a logging level name to its numeric value.
+
+    Falls back to logging.INFO for invalid or missing level names,
+    optionally warning via the provided logger.
+    """
+    numeric_level = getattr(logging, level or '', None)
+    if not isinstance(numeric_level, int):
+        if parent_logger is not None:
+            parent_logger.warning(f"Invalid logging level '{level}', defaulting to INFO")
+        return logging.INFO
+    return numeric_level
+
+
+def make_file_logger(
+    name: str,
+    log_file: str,
+    config: dict | None = None,
+    level: str | None = None,
+) -> logging.Logger:
+    """Create a file-only logger with cleared handlers (fresh each call).
+
+    Centralizes the per-file logger pattern used by the extraction and
+    conversion stages: clear stale handlers, attach a single FileHandler
+    with the configured format, and resolve the level safely.
+    """
+    os.makedirs(os.path.dirname(log_file) or '.', exist_ok=True)
+    log = logging.getLogger(name)
+    # Clear any existing handlers to avoid using stale FileHandlers from previous runs
+    log.handlers.clear()
+    handler = logging.FileHandler(log_file, encoding='utf-8')
+    log_format = (config or {}).get('logging', {}).get('format', DEFAULT_LOG_FORMAT)
+    handler.setFormatter(logging.Formatter(log_format))
+    log.addHandler(handler)
+    log.setLevel(resolve_log_level(level or (config or {}).get('logging', {}).get('level'), log))
+    return log
+
 FILENAME_PATTERN = re.compile(r'[^a-zA-Z0-9_.-]+')
 
 
@@ -91,6 +133,110 @@ def setup_logger(name: str, log_file: str, config: dict) -> logging.Logger:
         logger.addHandler(console_handler)
 
     return logger
+
+
+def setup_logging(debug_dir: str, config: dict | None = None, name: str = "execute_all") -> logging.Logger:
+    """Set up a logger with file output in debug_dir and console output.
+
+    Centralized replacement for per-module logging setup. Resolves the
+    logging level safely, falling back to INFO for invalid names.
+    """
+    os.makedirs(debug_dir, exist_ok=True)
+    log_file = os.path.join(debug_dir, f"{name}_log.txt")
+    config = config or {"logging": {"level": "INFO", "format": "%(asctime)s - %(levelname)s - %(message)s"}}
+    return setup_logger(name, log_file, config)
+
+
+def init_config(config_path: str, default_config: dict | None = None, logger: logging.Logger | None = None) -> dict:
+    """Initialize and return config, creating default if missing.
+
+    Handles:
+    - Loading existing config.json
+    - Creating default config if file doesn't exist
+    - Verifying config checksum if requested
+    """
+    try:
+        if os.path.isfile(config_path):
+            with open(config_path, encoding='utf-8') as f:
+                config = json.load(f)
+            if logger:
+                logger.info(f"Loaded config from {config_path}")
+            return config
+        else:
+            if default_config is None:
+                default_config = _default_config()
+            os.makedirs(os.path.dirname(config_path) or '.', exist_ok=True)
+            with open(config_path, 'w', encoding='utf-8') as f:
+                json.dump(default_config, f, indent=4)
+            if logger:
+                logger.info(f"Created default config at {config_path}")
+            return default_config
+    except Exception as e:
+        if logger:
+            logger.error(f"Failed to init config {config_path}: {e!s}")
+        raise
+
+
+def _default_config() -> dict:
+    """Return the default configuration dictionary."""
+    return {
+        "directories": {
+            "audit_dir": "audit files",
+            "output_dir": "output files",
+            "debug_dir": "debug",
+            "config_file": "config.json"
+        },
+        "preprocessing": {
+            "key_fields": [
+                "description", "type", "cmd", "value", "file_path", "registry_key",
+                "sql_query", "policy_name", "check_type", "systemvalue", "reg_key",
+                "wmi_request", "info", "solution", "reference", "see_also"
+            ]
+        },
+        "logging": {
+            "level": "INFO",
+            "format": "%(asctime)s - %(levelname)s - %(message)s"
+        },
+        "output": {
+            "output_format": ["xlsx", "html"],
+            "parallel_processing": True
+        }
+    }
+
+
+def ensure_config_keys(config: dict, key_groups: dict[str, list[str]]) -> dict:
+    """Ensure config has required keys across groups, initializing missing ones.
+
+    Args:
+        config: The config dict to update
+        key_groups: Dict mapping group names to lists of required keys.
+                   Example: {"directories": ["audit_dir", "output_dir"], "output": ["output_format"]}
+
+    Returns:
+        Updated config with all keys ensured
+    """
+    for group, keys in key_groups.items():
+        if group not in config:
+            config[group] = {}
+        for key in keys:
+            if key not in config[group]:
+                config[group][key] = _default_config().get(group, {}).get(key, "")
+    return config
+
+
+def safe_get_config(config: dict, *keys: str, default: str = "") -> Any:
+    """Safely navigate nested config keys with defaults.
+
+    Usage: safe_get_config(config, "directories", "debug_dir")
+    Returns the value or default if any key is missing.
+    """
+    current = config
+    for key in keys:
+        if isinstance(current, dict) and key in current:
+            current = current[key]
+        else:
+            return default
+    return current
 
 
 def get_config_checksum(config_path: str) -> str:

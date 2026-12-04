@@ -8,7 +8,7 @@ import time
 from html import escape
 from typing import Any
 
-from audit_utils import sanitize_cell_value
+from audit_utils import make_file_logger, sanitize_cell_value
 
 # Gracefully handle openpyxl import
 try:
@@ -22,7 +22,7 @@ except ImportError:
     get_column_letter = None  # type: ignore
     OPENPYXL_AVAILABLE = False
 
-__version__ = "2.3.1"
+__version__ = "2.3.2"
 __changelog__ = """
 2.0.0:
 - Initial implementation for converting JSON to XLSX
@@ -69,28 +69,16 @@ __changelog__ = """
   written when 'xlsx' is requested (HTML-only configs no longer emit XLSX)
 - Added <meta charset="utf-8"> to HTML output so non-ASCII cell values render correctly
 - Fixed filename derivation to use os.path.splitext + prefix strip (no str.replace)
+2.3.2:
+- Refactored setup_xlsx_conversion_logger to use the centralized
+  audit_utils.make_file_logger helper (removes duplicated handler code)
+- Removed no-op 'html' branch in ensure_dependencies (HTML is built-in)
 """
 
 def setup_xlsx_conversion_logger(debug_dir: str, config: dict | None = None) -> logging.Logger:
-    """Set up logger for XLSX conversions."""
-    os.makedirs(debug_dir, exist_ok=True)
+    """Set up logger for XLSX conversions (file-only, fresh handlers)."""
     log_file = os.path.join(debug_dir, "xlsx_conversion_log.txt")
-    logger = logging.getLogger("xlsx_conversion")
-    logger.setLevel(logging.INFO)
-
-    # Clear existing handlers to avoid duplicates on re-initialization
-    logger.handlers.clear()
-
-    # Use provided config or default format
-    if config and 'logging' in config:
-        log_format = config['logging'].get('format', '%(asctime)s - %(levelname)s - %(message)s')
-    else:
-        log_format = '%(asctime)s - %(levelname)s - %(message)s'
-
-    handler = logging.FileHandler(log_file, encoding='utf-8')
-    handler.setFormatter(logging.Formatter(log_format))
-    logger.addHandler(handler)
-    return logger
+    return make_file_logger("xlsx_conversion", log_file, config or {})
 
 def ensure_dependencies(logger: logging.Logger, output_formats: list[str]) -> None:
     """Ensure required dependencies are installed."""
@@ -99,8 +87,6 @@ def ensure_dependencies(logger: logging.Logger, output_formats: list[str]) -> No
         logger.error("openpyxl is not installed. Install it using 'pip install openpyxl==3.1.3'")
         raise ImportError("openpyxl is not installed")
     # html is a built-in Python module, always available
-    if "html" in output_formats:
-        pass  # HTML is built-in, no extra dependency needed
 
 def write_xlsx(
     xlsx_file: str,

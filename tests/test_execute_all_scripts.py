@@ -10,8 +10,8 @@ from pathlib import Path
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "tiny.audit"
 
 
-class TestCreateDefaultConfig(unittest.TestCase):
-    """Tests for create_default_config function."""
+class TestInitConfig(unittest.TestCase):
+    """Tests for init_config function (centralized in audit_utils)."""
 
     def setUp(self):
         """Set up test fixtures."""
@@ -19,25 +19,25 @@ class TestCreateDefaultConfig(unittest.TestCase):
         self.logger.addHandler(logging.NullHandler())
 
     def test_create_default_config_creates_file(self) -> None:
-        """Test that create_default_config creates a config.json file."""
-        from execute_all_scripts import create_default_config
+        """Test that init_config creates a config.json file when missing."""
+        from audit_utils import init_config
 
         with tempfile.TemporaryDirectory() as tmp:
             config_path = Path(tmp) / "config.json"
 
-            config = create_default_config(str(config_path), self.logger)
+            config = init_config(str(config_path), logger=self.logger)
 
             self.assertTrue(config_path.is_file())
             self.assertIsInstance(config, dict)
 
     def test_create_default_config_has_required_keys(self) -> None:
         """Test that default config has all required keys."""
-        from execute_all_scripts import create_default_config
+        from audit_utils import init_config
 
         with tempfile.TemporaryDirectory() as tmp:
             config_path = Path(tmp) / "config.json"
 
-            config = create_default_config(str(config_path), self.logger)
+            config = init_config(str(config_path), logger=self.logger)
 
             self.assertIn("directories", config)
             self.assertIn("output", config)
@@ -47,6 +47,18 @@ class TestCreateDefaultConfig(unittest.TestCase):
             self.assertIn("parallel_processing", config.get("output", {}))
             # fields is initialized later, not in default config
             self.assertIn("key_fields", config.get("preprocessing", {}))
+
+    def test_init_config_loads_existing_file(self) -> None:
+        """Test that init_config loads an existing config without overwriting it."""
+        from audit_utils import init_config
+
+        with tempfile.TemporaryDirectory() as tmp:
+            config_path = Path(tmp) / "config.json"
+            config_path.write_text('{"custom": true}', encoding="utf-8")
+
+            config = init_config(str(config_path), logger=self.logger)
+
+            self.assertEqual(config, {"custom": True})
 
 
 class TestSetupFieldAccuracyLogger(unittest.TestCase):

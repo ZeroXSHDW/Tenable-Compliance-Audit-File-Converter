@@ -8,11 +8,17 @@ from typing import Any
 
 from audit_extract_helper import process_file
 from audit_parse_detector import detect_audit_fields
-from audit_utils import cached_config, get_config_checksum, verify_config_unchanged
+from audit_utils import (
+    get_config_checksum,
+    init_config,
+    make_file_logger,
+    setup_logging,
+    verify_config_unchanged,
+)
 from data_extract_to_json import extract_to_json
 from generate_status_log import generate_status
 
-__version__ = "2.2.1"
+__version__ = "2.3.2"
 __changelog__ = """
 2.0.0:
 - Initial implementation for executing all audit processing scripts
@@ -101,79 +107,17 @@ __changelog__ = """
   (setLevel(None) TypeError); now falls back to INFO safely
 - Platform config temp file is now cleaned up on processing failure
   (moved cleanup into a finally block)
+2.3.2:
+- Refactored config loading to use the centralized audit_utils.init_config
+  (removes duplicated create_default_config logic)
+- setup_logging now delegates to audit_utils.setup_logging
+- setup_field_accuracy_logger now delegates to audit_utils.make_file_logger
 """
 
-def setup_logging(debug_dir: str, config: dict | None = None) -> logging.Logger:
-    """Set up logger for execute_all_scripts."""
-    os.makedirs(debug_dir, exist_ok=True)
-    log_file = os.path.join(debug_dir, "execute_all_log.txt")
-    config = config or {"logging": {"level": "INFO", "format": "%(asctime)s - %(levelname)s - %(message)s"}}
-    logger = logging.getLogger("execute_all")
-    # Safely resolve the logging level; fall back to INFO for invalid names
-    level = config.get('logging', {}).get('level', 'INFO')
-    numeric_level = getattr(logging, level, None)
-    if not isinstance(numeric_level, int):
-        numeric_level = logging.INFO
-    logger.setLevel(numeric_level)
-    if not logger.handlers:
-        handler = logging.FileHandler(log_file, encoding='utf-8')
-        log_format = config.get('logging', {}).get('format', '%(asctime)s - %(levelname)s - %(message)s')
-        handler.setFormatter(logging.Formatter(log_format))
-        logger.addHandler(handler)
-        console_handler = logging.StreamHandler(sys.stdout)
-        console_handler.setFormatter(logging.Formatter('%(levelname)s: %(message)s'))
-        logger.addHandler(console_handler)
-    return logger
-
 def setup_field_accuracy_logger(debug_dir: str, config: dict | None = None) -> logging.Logger:
-    """Set up logger for field accuracy."""
-    os.makedirs(debug_dir, exist_ok=True)
+    """Set up logger for field accuracy (file-only, fresh handlers)."""
     log_file = os.path.join(debug_dir, "field_accuracy_log.txt")
-    logger = logging.getLogger("field_accuracy")
-    logger.setLevel(logging.INFO)
-    # Clear existing handlers to avoid duplicates if called multiple times
-    logger.handlers.clear()
-    handler = logging.FileHandler(log_file, encoding='utf-8')
-    default_format = "%(asctime)s - %(levelname)s - %(message)s"
-    log_format = config.get('logging', {}).get('format', default_format) if config else default_format
-    handler.setFormatter(logging.Formatter(log_format))
-    logger.addHandler(handler)
-    return logger
-
-def create_default_config(config_path: str, logger: logging.Logger) -> dict:
-    """Create a default config.json if it doesn't exist."""
-    default_config = {
-        "directories": {
-            "audit_dir": "audit files",
-            "output_dir": "output files",
-            "debug_dir": "debug",
-            "config_file": "config.json"
-        },
-        "preprocessing": {
-            "key_fields": [
-                "description", "type", "cmd", "value", "file_path", "registry_key",
-                "sql_query", "policy_name", "check_type", "systemvalue", "reg_key",
-                "wmi_request", "info", "solution", "reference", "see_also"
-            ]
-        },
-        "logging": {
-            "level": "INFO",
-            "format": "%(asctime)s - %(levelname)s - %(message)s"
-        },
-        "output": {
-            "output_format": ["xlsx", "html"],
-            "parallel_processing": True
-        }
-    }
-    try:
-        os.makedirs(os.path.dirname(config_path), exist_ok=True)
-        with open(config_path, 'w', encoding='utf-8') as f:
-            json.dump(default_config, f, indent=4)
-        logger.info(f"Created default config at {config_path}")
-        return default_config
-    except Exception as e:
-        logger.error(f"Failed to create default config at {config_path}: {e!s}")
-        raise
+    return make_file_logger("field_accuracy", log_file, config or {})
 
 def save_platform_config(config: dict, platform: str, config_dir: str, logger: logging.Logger) -> str:
     """Save platform-specific config file."""
@@ -621,13 +565,12 @@ def main() -> None:
     try:
         # Load or create config early
         config_path = os.path.join(os.getcwd(), "config.json")
-        if not os.path.isfile(config_path):
-            logger.warning(f"Config file {config_path} not found, creating default")
-            config = create_default_config(config_path, logger)
-        else:
+        if os.path.isfile(config_path):
             original_checksum = get_config_checksum(config_path)
-            config = cached_config(config_path)
             logger.info(f"Original config checksum: {original_checksum}")
+        else:
+            logger.warning(f"Config file {config_path} not found, creating default")
+        config = init_config(config_path, logger=logger)
 
         # Initialize field accuracy logger with config
         field_logger = setup_field_accuracy_logger(debug_dir, config)
