@@ -127,7 +127,10 @@ def generate_status(output_dir: str, config: dict, logger: logging.Logger) -> No
                         continue
                     wb = openpyxl.load_workbook(xlsx_file)
                     ws = wb.active
-                    row_count = sum(1 for _ in ws.rows) - 1  # Exclude header
+                    if ws is None:
+                        row_count = 0
+                    else:
+                        row_count = sum(1 for _ in ws.rows) - 1  # Exclude header
                     f.write(f"INFO - XLSX file {xlsx_file}: {row_count} rows\n")
                 except Exception as e:
                     logger.error(f"Failed to process XLSX file {xlsx_file}: {e!s}")
@@ -150,7 +153,9 @@ def generate_status(output_dir: str, config: dict, logger: logging.Logger) -> No
                         continue
                     try:
                         wb = openpyxl.load_workbook(xf)
-                        xlsx_row_total += sum(1 for _ in wb.active.rows) - 1
+                        ws = wb.active
+                        if ws is not None:
+                            xlsx_row_total += sum(1 for _ in ws.rows) - 1
                     except Exception as e:
                         logger.warning(f"Could not read XLSX file {xf}: {e!s}")
             f.write(f"Summary - JSON Files: {len(json_files)}, XLSX Files: {len(xlsx_files)}, "
