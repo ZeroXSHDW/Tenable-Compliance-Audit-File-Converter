@@ -207,7 +207,7 @@ def _default_config() -> dict:
             ]
         },
         "logging": {"level": "INFO", "format": "%(asctime)s - %(levelname)s - %(message)s"},
-        "output": {"output_format": ["xlsx", "html"], "parallel_processing": True},
+        "output": {"output_format": ["xlsx", "html"]},
     }
 
 

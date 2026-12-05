@@ -194,7 +194,9 @@ def update_config_fields(
     return config
 
 
-def process_audit_file(audit_file: str, platform: str, output_dir: str, config: dict, logger: logging.Logger) -> bool:
+def process_audit_file(
+    audit_file: str, platform: str, output_dir: str, config: dict, logger: logging.Logger, dry_run: bool = False
+) -> bool:
     """Process a single audit file with the updated config."""
     try:
         # Skip if no fields defined
@@ -220,19 +222,20 @@ def process_audit_file(audit_file: str, platform: str, output_dir: str, config: 
         config_dir = os.path.join(os.getcwd(), "config")
         platform_config_path = save_platform_config(config, platform, config_dir, logger)
         try:
-            # Extract to JSON
+            # Extract to JSON (always run, even in dry-run mode)
             json_output = extract_to_json(audit_file, json_dir, config, logger)
             if not json_output or not os.path.isfile(json_output):
                 logger.error(f"Failed to extract JSON for {audit_file}")
                 return False
 
-            # Process to XLSX and HTML
+            # Process to XLSX and HTML (skipped in dry-run mode)
             if "output" not in config:
                 config["output"] = {}
             config["output"]["xlsx_dir"] = xlsx_dir
             config["output"]["html_dir"] = html_dir
-            process_file(json_output, output_dir, config, logger)
-            logger.info(f"Successfully processed {audit_file} to JSON, XLSX, and HTML")
+            process_file(json_output, output_dir, config, logger, dry_run=dry_run)
+            if not dry_run:
+                logger.info(f"Successfully processed {audit_file} to JSON, XLSX, and HTML")
         finally:
             # Clean up platform config on both success and failure
             if os.path.exists(platform_config_path):
@@ -438,6 +441,8 @@ def execute_all(
     logger: logging.Logger,
     field_logger: logging.Logger,
     verbose: bool,
+    dry_run: bool = False,
+    config_path: str | None = None,
 ) -> None:
     """Execute all audit processing scripts with automatic field detection."""
     try:
@@ -505,7 +510,7 @@ def execute_all(
                 # Create a fresh config copy
                 config_copy = json.loads(json.dumps(config))  # Deep copy
                 updated_config = update_config_fields(audit_file, platform, config_copy, logger, field_logger)
-                if process_audit_file(audit_file, platform, output_dir, updated_config, logger):
+                if process_audit_file(audit_file, platform, output_dir, updated_config, logger, dry_run=dry_run):
                     processed_files += 1
                 else:
                     failed_files += 1
@@ -518,10 +523,42 @@ def execute_all(
         debug_dir = config.get("directories", {}).get("debug_dir")
         compute_xlsx_statistics(output_dir, logger, field_logger, debug_dir)
 
+        # Auto-reconcile config.json key_fields with union of detected fields across all platforms
+        if config_path is None:
+            config_path = os.path.join(os.getcwd(), "config.json")
+        all_detected_fields: set[str] = set()
+        platforms_root = portal_audits_dir if os.path.isdir(portal_audits_dir) else audit_dir
+        for platform in sorted(os.listdir(platforms_root)):
+            platform_dir = os.path.join(platforms_root, platform)
+            if not os.path.isdir(platform_dir):
+                continue
+            for audit_file in glob.glob(os.path.join(platform_dir, "*.audit")):
+                detected = detect_fields(audit_file, logger)
+                all_detected_fields.update(detected)
+
+        if all_detected_fields:
+            current_key_fields = set(config.get("preprocessing", {}).get("key_fields", []))
+            config["preprocessing"]["key_fields"] = sorted(current_key_fields | all_detected_fields)
+            # Save updated config
+            with open(config_path, "w") as f:
+                json.dump(config, f, indent=4)
+            logger.info(f"Updated config.json key_fields with detected fields: {sorted(all_detected_fields)}")
+
         print(f"Processing complete: {processed_files} files processed, {failed_files} failures")
         logger.info(f"Processing complete: {processed_files} files processed, {failed_files} failures")
         if failed_files:
             raise RuntimeError(f"{failed_files} audit file(s) failed during processing")
+
+        # Dry-run summary
+        if dry_run:
+            print("\n--- DRY-RUN SUMMARY ---")
+            print(f"Would process {processed_files + failed_files} audit files total")
+            print(f"  - {processed_files} would be successfully processed")
+            print(f"  - {failed_files} would fail")
+            print("  - XLSX and HTML output would be skipped")
+            print("  - JSON extraction and field detection would still occur")
+            print("  - Config field auto-detection would still update config['fields']")
+            print("--- END DRY-RUN SUMMARY ---\n")
 
     except Exception as e:
         logger.error(f"Audit processing failed: {e!s}")
@@ -556,6 +593,15 @@ def main() -> None:
         action="store_true",
         help="Enable DEBUG logging for the main execute_all logger",
     )
+    parser.add_argument(
+        "--config",
+        help="Path to config.json (default: ./config.json or $CONFIG_FILE)",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Preview processing without generating output files",
+    )
     args = parser.parse_args()
 
     # Initialize logger early
@@ -565,8 +611,13 @@ def main() -> None:
 
     original_checksum = None
     try:
-        # Load or create config early
-        config_path = os.path.join(os.getcwd(), "config.json")
+        # Config path resolution: --config or $CONFIG_FILE, else ./config.json, else ~/.config
+        config_path = (
+            args.config
+            or os.environ.get("CONFIG_FILE")
+            or os.path.join(os.getcwd(), "config.json")
+            or os.path.join(os.path.expanduser("~"), ".config", "tenable-audit-converter", "config.json")
+        )
         if os.path.isfile(config_path):
             original_checksum = get_config_checksum(config_path)
             logger.info(f"Original config checksum: {original_checksum}")
@@ -588,14 +639,21 @@ def main() -> None:
             config["output"] = {}
         if "output_format" not in config["output"]:
             config["output"]["output_format"] = ["xlsx", "html"]
-        if "parallel_processing" not in config["output"]:
-            config["output"]["parallel_processing"] = True
 
         logger.info(f"Python version: {sys.version}")
         logger.info(f"Working directory: {os.getcwd()}")
 
         # Execute processing
-        execute_all(args.audit_dir, args.output_dir, config, logger, field_logger, args.verbose)
+        execute_all(
+            args.audit_dir,
+            args.output_dir,
+            config,
+            logger,
+            field_logger,
+            args.verbose,
+            dry_run=args.dry_run,
+            config_path=config_path,
+        )
 
         # Verify config unchanged
         if original_checksum is not None and os.path.isfile(config_path):

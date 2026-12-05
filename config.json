@@ -33,7 +33,6 @@
         "output_format": [
             "xlsx",
             "html"
-        ],
-        "parallel_processing": true
+        ]
     }
 }

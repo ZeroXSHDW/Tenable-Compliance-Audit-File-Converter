@@ -205,7 +205,9 @@ def write_html(
         raise
 
 
-def process_file(json_file: str, output_dir: str, config: dict[str, Any], logger: logging.Logger) -> None:
+def process_file(
+    json_file: str, output_dir: str, config: dict[str, Any], logger: logging.Logger, dry_run: bool = False
+) -> None:
     """Process a JSON file to generate XLSX and HTML files."""
     # Ensure config has required directories
     debug_dir = config.get("directories", {}).get("debug_dir", "debug")
@@ -260,28 +262,33 @@ def process_file(json_file: str, output_dir: str, config: dict[str, Any], logger
         write_time = 0.0
         xlsx_file = ""
 
-        # Generate XLSX
-        if "xlsx" in output_formats:
-            xlsx_file = os.path.join(xlsx_dir, f"extracted_{filename}.xlsx")
-            start_write_time = time.time()
-            write_xlsx(xlsx_file, fields, items, config, logger)
-            write_time = time.time() - start_write_time
+        if not dry_run:
+            # Generate XLSX
+            if "xlsx" in output_formats:
+                xlsx_file = os.path.join(xlsx_dir, f"extracted_{filename}.xlsx")
+                start_write_time = time.time()
+                write_xlsx(xlsx_file, fields, items, config, logger)
+                write_time = time.time() - start_write_time
 
-        # Generate HTML
-        if "html" in output_formats:
-            html_file = os.path.join(html_dir, f"extracted_{filename}.html")
-            write_html(html_file, fields, items, config, logger)
+            # Generate HTML
+            if "html" in output_formats:
+                html_file = os.path.join(html_dir, f"extracted_{filename}.html")
+                write_html(html_file, fields, items, config, logger)
 
-        # Log conversion details
-        if xlsx_file:
-            logger.info(f"Generated XLSX file: {xlsx_file} with {len(items)} rows")
-            xlsx_logger.info(f"Converted {json_file} to {xlsx_file}:")
-            xlsx_logger.info(f"  Items: {len(items)}")
-            xlsx_logger.info(f"  Fields: {len(fields)} ({', '.join(fields)})")
-            xlsx_logger.info(f"  JSON load time: {load_time:.3f} seconds")
-            xlsx_logger.info(f"  XLSX write time: {write_time:.3f} seconds")
-            xlsx_logger.info(f"  Total time: {load_time + write_time:.3f} seconds")
-            xlsx_logger.info(f"  Average time per row: {(load_time + write_time) / len(items):.6f} seconds")
+            # Log conversion details
+            if xlsx_file:
+                logger.info(f"Generated XLSX file: {xlsx_file} with {len(items)} rows")
+                xlsx_logger.info(f"Converted {json_file} to {xlsx_file}:")
+                xlsx_logger.info(f"  Items: {len(items)}")
+                xlsx_logger.info(f"  Fields: {len(fields)} ({', '.join(fields)})")
+                xlsx_logger.info(f"  JSON load time: {load_time:.3f} seconds")
+                xlsx_logger.info(f"  XLSX write time: {write_time:.3f} seconds")
+                xlsx_logger.info(f"  Total time: {load_time + write_time:.3f} seconds")
+                xlsx_logger.info(f"  Average time per row: {(load_time + write_time) / len(items):.6f} seconds")
+        else:
+            # Dry-run: log what would be generated without creating files
+            logger.info(f"[DRY-RUN] Would process {json_file} with {len(items)} items and fields: {fields}")
+            logger.info(f"[DRY-RUN] Would generate XLSX and HTML output to {xlsx_dir} and {html_dir}")
 
     except Exception as e:
         logger.error(f"Failed to process {json_file}: {e!s}")

@@ -45,7 +45,7 @@ class TestInitConfig(unittest.TestCase):
             self.assertIn("logging", config)
             self.assertIn("preprocessing", config)
             self.assertIn("output_format", config.get("output", {}))
-            self.assertIn("parallel_processing", config.get("output", {}))
+            # parallel_processing removed - no longer used
             # fields is initialized later, not in default config
             self.assertIn("key_fields", config.get("preprocessing", {}))
 
