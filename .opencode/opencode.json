@@ -362,6 +362,10 @@
       "agent": "refactor-cleaner",
       "subtask": true
     },
+    "security-scan": {
+      "description": "Run security scan via HTTP endpoint",
+      "template": "{file:commands/security-scan.md}\n\n$ARGUMENTS"
+    },
     "orchestrate": {
       "description": "Orchestrate multiple agents for complex tasks",
       "template": "{file:commands/orchestrate.md}\n\n$ARGUMENTS",
