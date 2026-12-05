@@ -299,10 +299,10 @@ for platform in platforms_with_audits:
 
 # Update config.json key_fields with union of detected fields
 if all_detected_fields:
-    current_key_fields = set(config.get('preprocessing', {}).get('key_fields', []))
-    config['preprocessing']['key_fields'] = sorted(current_key_fields | all_detected_fields)
+    current_key_fields = set(config.get("preprocessing", {}).get("key_fields", []))
+    config["preprocessing"]["key_fields"] = sorted(current_key_fields | all_detected_fields)
     # Save updated config
-    with open(config_path, 'w') as f:
+    with open(config_path, "w") as f:
         json.dump(config, f, indent=4)
 ```
 

@@ -1,4 +1,5 @@
 """Tests for main() blocks and high-level execution paths to improve coverage."""
+
 from __future__ import annotations
 
 import contextlib
@@ -41,6 +42,7 @@ class TestExecuteAllScriptsMain(unittest.TestCase):
 
             # Copy fixture to platform directory (flat layout)
             import shutil
+
             shutil.copy(str(FIXTURE), str(platform_dir / "test.audit"))
 
             # Create config.json in tmp
@@ -81,6 +83,7 @@ class TestExecuteAllScriptsMain(unittest.TestCase):
 
             # Copy fixture to platform directory
             import shutil
+
             shutil.copy(str(FIXTURE), str(platform_dir / "test.audit"))
 
             # Ensure no config.json exists in current directory
@@ -229,9 +232,7 @@ class TestExecuteAllScriptsHelpers(unittest.TestCase):
                 "fields": ["existing_field"],
             }
 
-            result = update_config_fields(
-                audit_path, "platform", config, self.logger, self.field_logger
-            )
+            result = update_config_fields(audit_path, "platform", config, self.logger, self.field_logger)
 
             # Should keep existing description
             self.assertIn("description", result["fields"])

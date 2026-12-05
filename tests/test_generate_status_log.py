@@ -1,4 +1,5 @@
 """Tests for generate_status_log module."""
+
 from __future__ import annotations
 
 import json
@@ -28,7 +29,7 @@ class TestGenerateStatus(unittest.TestCase):
             # Create test JSON and XLSX files
             json_data = [{"description": "test", "type": "TEST"}]
             json_path = tmp_path / "extracted_data_test.json"
-            with open(json_path, 'w', encoding='utf-8') as f:
+            with open(json_path, "w", encoding="utf-8") as f:
                 json.dump(json_data, f)
 
             config = {
@@ -42,7 +43,7 @@ class TestGenerateStatus(unittest.TestCase):
             self.assertTrue(log_file.exists(), f"Status log file should exist at {log_file}")
 
             # Verify log content
-            with open(log_file, encoding='utf-8') as f:
+            with open(log_file, encoding="utf-8") as f:
                 content = f.read()
             self.assertIn("JSON Files Found: 1", content)
             self.assertIn("INFO - JSON file", content)
@@ -61,7 +62,7 @@ class TestGenerateStatus(unittest.TestCase):
             # Create JSON file in subdirectory
             json_data = [{"description": "test", "type": "TEST"}]
             json_path = platform_dir / "extracted_data_test.json"
-            with open(json_path, 'w', encoding='utf-8') as f:
+            with open(json_path, "w", encoding="utf-8") as f:
                 json.dump(json_data, f)
 
             config = {
@@ -75,7 +76,7 @@ class TestGenerateStatus(unittest.TestCase):
             self.assertTrue(log_file.exists(), f"Status log file should exist at {log_file}")
 
             # Verify log content includes the file from subdirectory
-            with open(log_file, encoding='utf-8') as f:
+            with open(log_file, encoding="utf-8") as f:
                 content = f.read()
             self.assertIn("JSON Files Found: 1", content)
 
@@ -96,7 +97,7 @@ class TestGenerateStatus(unittest.TestCase):
             log_file = tmp_path / "debug" / "extract_parse_status_log.txt"
             self.assertTrue(log_file.exists())
 
-            with open(log_file, encoding='utf-8') as f:
+            with open(log_file, encoding="utf-8") as f:
                 content = f.read()
             self.assertIn("JSON Files Found: 0", content)
 
@@ -113,7 +114,7 @@ class TestMain(unittest.TestCase):
 
             # Create test JSON file
             json_path = tmp_path / "extracted_data_test.json"
-            with open(json_path, 'w', encoding='utf-8') as f:
+            with open(json_path, "w", encoding="utf-8") as f:
                 json.dump([{"description": "test"}], f)
 
             config = {
@@ -148,7 +149,7 @@ class TestGenerateStatusDebugDirFix(unittest.TestCase):
 
             # Create test JSON file
             json_path = tmp_path / "extracted_data_test.json"
-            with open(json_path, 'w', encoding='utf-8') as f:
+            with open(json_path, "w", encoding="utf-8") as f:
                 json.dump([{"description": "test"}], f)
 
             # Config with debug_dir set to a proper path (like existing tests)
@@ -172,7 +173,7 @@ class TestGenerateStatusDebugDirFix(unittest.TestCase):
 
             # Create test JSON file
             json_path = tmp_path / "extracted_data_test.json"
-            with open(json_path, 'w', encoding='utf-8') as f:
+            with open(json_path, "w", encoding="utf-8") as f:
                 json.dump([{"description": "test"}], f)
 
             # Config with empty debug_dir - should still work
@@ -186,13 +187,14 @@ class TestGenerateStatusDebugDirFix(unittest.TestCase):
             # Status log should be created - the code handles empty dir by using default
             # Check if log file exists (may be at CWD/debug/ or the specified path)
             import os
+
             # Check both relative and absolute paths
             log_file_relative = os.path.join("debug", "extract_parse_status_log.txt")
             log_file_absolute = os.path.join(tmp_path, "debug", "extract_parse_status_log.txt")
             self.assertTrue(
-                os.path.exists(log_file_relative) or
-                os.path.exists(log_file_absolute) or
-                os.path.exists(os.path.abspath(log_file_relative))
+                os.path.exists(log_file_relative)
+                or os.path.exists(log_file_absolute)
+                or os.path.exists(os.path.abspath(log_file_relative))
             )
 
 
@@ -213,7 +215,7 @@ class TestGenerateStatusXlsx(unittest.TestCase):
 
             # Create test JSON file
             json_path = tmp_path / "extracted_data_test.json"
-            with open(json_path, 'w', encoding='utf-8') as f:
+            with open(json_path, "w", encoding="utf-8") as f:
                 json.dump([{"description": "test", "type": "TEST"}], f)
 
             # Create test XLSX file (mock)
@@ -223,6 +225,7 @@ class TestGenerateStatusXlsx(unittest.TestCase):
             # Write a minimal XLSX file for testing
             try:
                 import openpyxl
+
                 wb = openpyxl.Workbook()
                 ws = wb.active
                 ws.append(["description", "type"])
@@ -242,7 +245,7 @@ class TestGenerateStatusXlsx(unittest.TestCase):
             log_file = tmp_path / "debug" / "extract_parse_status_log.txt"
             self.assertTrue(log_file.exists())
 
-            with open(log_file, encoding='utf-8') as f:
+            with open(log_file, encoding="utf-8") as f:
                 content = f.read()
 
             self.assertIn("JSON Files Found: 1", content)
@@ -279,7 +282,7 @@ class TestGenerateStatusEdgeCases(unittest.TestCase):
             log_file = tmp_path / "debug" / "extract_parse_status_log.txt"
             self.assertTrue(log_file.exists())
 
-            with open(log_file, encoding='utf-8') as f:
+            with open(log_file, encoding="utf-8") as f:
                 content = f.read()
 
             self.assertIn("ERROR - Invalid JSON file", content)
@@ -294,7 +297,7 @@ class TestGenerateStatusEdgeCases(unittest.TestCase):
             # Create multiple JSON files
             for i in range(3):
                 json_path = tmp_path / f"extracted_data_test{i}.json"
-                with open(json_path, 'w', encoding='utf-8') as f:
+                with open(json_path, "w", encoding="utf-8") as f:
                     json.dump([{"description": f"test{i}", "type": "TEST"}], f)
 
             config = {
@@ -307,7 +310,7 @@ class TestGenerateStatusEdgeCases(unittest.TestCase):
             log_file = tmp_path / "debug" / "extract_parse_status_log.txt"
             self.assertTrue(log_file.exists())
 
-            with open(log_file, encoding='utf-8') as f:
+            with open(log_file, encoding="utf-8") as f:
                 content = f.read()
 
             self.assertIn("JSON Files Found: 3", content)

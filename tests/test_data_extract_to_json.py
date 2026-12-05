@@ -1,4 +1,5 @@
 """Tests for data_extract_to_json module."""
+
 from __future__ import annotations
 
 import json
@@ -67,7 +68,7 @@ class TestExtractToJson(unittest.TestCase):
 
             self.assertTrue(Path(json_path).is_file())
 
-            with open(json_path, encoding='utf-8') as f:
+            with open(json_path, encoding="utf-8") as f:
                 data = json.load(f)
 
             self.assertIsInstance(data, list)
@@ -101,7 +102,7 @@ class TestExtractToJson(unittest.TestCase):
 
             json_path = extract_to_json(str(FIXTURE), tmp, config, self.logger)
 
-            with open(json_path, encoding='utf-8') as f:
+            with open(json_path, encoding="utf-8") as f:
                 data = json.load(f)
 
             # Should have detected fields
@@ -124,7 +125,7 @@ class TestExtractToJson(unittest.TestCase):
 
             json_path = extract_to_json(str(FIXTURE), tmp, config, self.logger)
 
-            with open(json_path, encoding='utf-8') as f:
+            with open(json_path, encoding="utf-8") as f:
                 data = json.load(f)
 
             if data:
@@ -149,7 +150,7 @@ type: TEST_NO_DESC
 value: some_value
 </item>
 """
-            with open(audit_path, 'w', encoding='utf-8') as f:
+            with open(audit_path, "w", encoding="utf-8") as f:
                 f.write(audit_content)
 
             config = {
@@ -160,12 +161,12 @@ value: some_value
 
             json_path = extract_to_json(str(audit_path), tmp, config, self.logger)
 
-            with open(json_path, encoding='utf-8') as f:
+            with open(json_path, encoding="utf-8") as f:
                 data = json.load(f)
 
             # Should only have 1 item (the one with description) since description is required
             self.assertEqual(len(data), 1)
-            self.assertEqual(data[0].get('description'), 'Item with description')
+            self.assertEqual(data[0].get("description"), "Item with description")
 
     def test_extract_to_json_without_description_field(self) -> None:
         """Test that items without description filter when description is a required field."""
@@ -185,7 +186,7 @@ type: TEST2
 value: value2
 </item>
 """
-            with open(audit_path, 'w', encoding='utf-8') as f:
+            with open(audit_path, "w", encoding="utf-8") as f:
                 f.write(audit_content)
 
             config = {
@@ -196,12 +197,12 @@ value: value2
 
             json_path = extract_to_json(str(audit_path), tmp, config, self.logger)
 
-            with open(json_path, encoding='utf-8') as f:
+            with open(json_path, encoding="utf-8") as f:
                 data = json.load(f)
 
             # Should only have 1 item (the one with description)
             self.assertEqual(len(data), 1)
-            self.assertEqual(data[0].get('description'), 'Another item')
+            self.assertEqual(data[0].get("description"), "Another item")
 
 
 class TestMain(unittest.TestCase):
@@ -235,9 +236,9 @@ class TestMain(unittest.TestCase):
                 config = {
                     "directories": {"debug_dir": str(debug_dir)},
                     "logging": {"level": "INFO", "format": "%(asctime)s - %(levelname)s - %(message)s"},
-                    "output": {"output_format": ["xlsx", "html"], "parallel_processing": True}
+                    "output": {"output_format": ["xlsx", "html"], "parallel_processing": True},
                 }
-                with open(config_path, 'w', encoding='utf-8') as f:
+                with open(config_path, "w", encoding="utf-8") as f:
                     json.dump(config, f, indent=4)
 
                 main()
@@ -248,7 +249,7 @@ class TestMain(unittest.TestCase):
                 sys.argv = old_argv
                 # Restore original config if it existed
                 if original_config is not None:
-                    with open(config_path, 'w') as f:
+                    with open(config_path, "w") as f:
                         f.write(original_config)
                 elif config_path.exists():
                     config_path.unlink()
@@ -315,7 +316,7 @@ solution: Step one
     Step three
 </custom_item>
 """
-            with open(audit_path, 'w', encoding='utf-8') as f:
+            with open(audit_path, "w", encoding="utf-8") as f:
                 f.write(audit_content)
 
             config = {
@@ -327,11 +328,11 @@ solution: Step one
             json_path = extract_to_json(str(audit_path), tmp, config, self.logger)
             self.assertTrue(Path(json_path).is_file())
 
-            with open(json_path, encoding='utf-8') as f:
+            with open(json_path, encoding="utf-8") as f:
                 data = json.load(f)
 
             self.assertEqual(len(data), 1)
-            self.assertEqual(data[0]['solution'], 'Step one Step two Step three')
+            self.assertEqual(data[0]["solution"], "Step one Step two Step three")
 
     def test_multiline_quoted_continuation(self) -> None:
         """Test that quoted continuation lines are appended without quotes."""
@@ -339,14 +340,14 @@ solution: Step one
 
         with tempfile.TemporaryDirectory() as tmp:
             audit_path = Path(tmp) / "quoted.audit"
-            audit_content = '''<custom_item>
+            audit_content = """<custom_item>
 description: "Quoted description"
 type: CHECK
 solution: "First part"
 "Second part"
 </custom_item>
-'''
-            with open(audit_path, 'w', encoding='utf-8') as f:
+"""
+            with open(audit_path, "w", encoding="utf-8") as f:
                 f.write(audit_content)
 
             config = {
@@ -358,12 +359,12 @@ solution: "First part"
             json_path = extract_to_json(str(audit_path), tmp, config, self.logger)
             self.assertTrue(Path(json_path).is_file())
 
-            with open(json_path, encoding='utf-8') as f:
+            with open(json_path, encoding="utf-8") as f:
                 data = json.load(f)
 
             self.assertEqual(len(data), 1)
-            self.assertEqual(data[0]['description'], 'Quoted description')
-            self.assertEqual(data[0]['solution'], 'First part Second part')
+            self.assertEqual(data[0]["description"], "Quoted description")
+            self.assertEqual(data[0]["solution"], "First part Second part")
 
     def test_multiline_does_not_leak_across_blocks(self) -> None:
         """Test that continuation lines do not leak values between blocks."""
@@ -381,7 +382,7 @@ type: TYPE_B
 description: Second item
 </item>
 """
-            with open(audit_path, 'w', encoding='utf-8') as f:
+            with open(audit_path, "w", encoding="utf-8") as f:
                 f.write(audit_content)
 
             config = {
@@ -393,14 +394,14 @@ description: Second item
             json_path = extract_to_json(str(audit_path), tmp, config, self.logger)
             self.assertTrue(Path(json_path).is_file())
 
-            with open(json_path, encoding='utf-8') as f:
+            with open(json_path, encoding="utf-8") as f:
                 data = json.load(f)
 
             self.assertEqual(len(data), 2)
-            self.assertEqual(data[0]['type'], 'TYPE_A')
-            self.assertEqual(data[1]['type'], 'TYPE_B')
-            self.assertNotIn('TYPE_A', data[1]['description'])
-            self.assertNotIn('TYPE_B', data[0]['description'])
+            self.assertEqual(data[0]["type"], "TYPE_A")
+            self.assertEqual(data[1]["type"], "TYPE_B")
+            self.assertNotIn("TYPE_A", data[1]["description"])
+            self.assertNotIn("TYPE_B", data[0]["description"])
 
     def test_comment_lines_ignored_in_blocks(self) -> None:
         """Test that comment lines inside blocks are ignored."""
@@ -414,7 +415,7 @@ description: Item with comments
 type: CHECK
 </item>
 """
-            with open(audit_path, 'w', encoding='utf-8') as f:
+            with open(audit_path, "w", encoding="utf-8") as f:
                 f.write(audit_content)
 
             config = {
@@ -426,11 +427,11 @@ type: CHECK
             json_path = extract_to_json(str(audit_path), tmp, config, self.logger)
             self.assertTrue(Path(json_path).is_file())
 
-            with open(json_path, encoding='utf-8') as f:
+            with open(json_path, encoding="utf-8") as f:
                 data = json.load(f)
 
             self.assertEqual(len(data), 1)
-            self.assertNotIn('#', data[0]['description'])
+            self.assertNotIn("#", data[0]["description"])
 
     def test_variable_blocks_supported(self) -> None:
         """Test that variable blocks are parsed."""
@@ -448,7 +449,7 @@ description: Regular item
 type: CHECK
 </item>
 """
-            with open(audit_path, 'w', encoding='utf-8') as f:
+            with open(audit_path, "w", encoding="utf-8") as f:
                 f.write(audit_content)
 
             config = {
@@ -460,12 +461,12 @@ type: CHECK
             json_path = extract_to_json(str(audit_path), tmp, config, self.logger)
             self.assertTrue(Path(json_path).is_file())
 
-            with open(json_path, encoding='utf-8') as f:
+            with open(json_path, encoding="utf-8") as f:
                 data = json.load(f)
 
             # Variable has no description, so it is filtered out; item remains
             self.assertEqual(len(data), 1)
-            self.assertEqual(data[0]['description'], 'Regular item')
+            self.assertEqual(data[0]["description"], "Regular item")
 
 
 class TestEdgeCases(unittest.TestCase):
@@ -483,7 +484,7 @@ class TestEdgeCases(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             audit_path = Path(tmp) / "empty.audit"
             audit_content = ""
-            with open(audit_path, 'w', encoding='utf-8') as f:
+            with open(audit_path, "w", encoding="utf-8") as f:
                 f.write(audit_content)
 
             config = {
@@ -495,7 +496,7 @@ class TestEdgeCases(unittest.TestCase):
             json_path = extract_to_json(str(audit_path), tmp, config, self.logger)
             self.assertTrue(Path(json_path).is_file())
 
-            with open(json_path, encoding='utf-8') as f:
+            with open(json_path, encoding="utf-8") as f:
                 data = json.load(f)
 
             self.assertEqual(len(data), 0)
@@ -509,7 +510,7 @@ class TestEdgeCases(unittest.TestCase):
             audit_content = """# This is a comment
 # Another comment
 """
-            with open(audit_path, 'w', encoding='utf-8') as f:
+            with open(audit_path, "w", encoding="utf-8") as f:
                 f.write(audit_content)
 
             config = {
@@ -521,7 +522,7 @@ class TestEdgeCases(unittest.TestCase):
             json_path = extract_to_json(str(audit_path), tmp, config, self.logger)
             self.assertTrue(Path(json_path).is_file())
 
-            with open(json_path, encoding='utf-8') as f:
+            with open(json_path, encoding="utf-8") as f:
                 data = json.load(f)
 
             self.assertEqual(len(data), 0)
@@ -540,7 +541,7 @@ invalid-key: should be ignored
 another.key: also ignored
 </item>
 """
-            with open(audit_path, 'w', encoding='utf-8') as f:
+            with open(audit_path, "w", encoding="utf-8") as f:
                 f.write(audit_content)
 
             config = {
@@ -552,13 +553,13 @@ another.key: also ignored
             json_path = extract_to_json(str(audit_path), tmp, config, self.logger)
             self.assertTrue(Path(json_path).is_file())
 
-            with open(json_path, encoding='utf-8') as f:
+            with open(json_path, encoding="utf-8") as f:
                 data = json.load(f)
 
             self.assertEqual(len(data), 1)
-            self.assertEqual(data[0]['description'], 'Valid description')
-            self.assertEqual(data[0]['type'], 'CHECK_TYPE')
-            self.assertNotIn('invalid-key', data[0])
+            self.assertEqual(data[0]["description"], "Valid description")
+            self.assertEqual(data[0]["type"], "CHECK_TYPE")
+            self.assertNotIn("invalid-key", data[0])
 
 
 if __name__ == "__main__":

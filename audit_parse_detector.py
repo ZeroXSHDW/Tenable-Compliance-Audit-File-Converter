@@ -27,6 +27,7 @@ __changelog__ = """
 - Modernized type annotations to PEP 585 builtin generics
 """
 
+
 def detect_audit_fields(audit_file: str, config_fields: set[str]) -> tuple[set[str], set[str], set[str]]:
     """Detect fields in an audit file and compare with config fields.
 
@@ -53,20 +54,20 @@ def detect_audit_fields(audit_file: str, config_fields: set[str]) -> tuple[set[s
 
         for line in lines:
             line = line.strip()
-            if not line or line.startswith('#'):
+            if not line or line.startswith("#"):
                 continue
 
             # Start/end of block
-            if re.match(r'^\s*<(custom_item|item|variable)>\s*$', line):
+            if re.match(r"^\s*<(custom_item|item|variable)>\s*$", line):
                 in_block = True
                 continue
-            if re.match(r'^\s*</(custom_item|item|variable)>\s*$', line):
+            if re.match(r"^\s*</(custom_item|item|variable)>\s*$", line):
                 in_block = False
                 continue
 
             # Key-value pair
             if in_block:
-                kv_match = re.match(r'^\s*([a-zA-Z0-9_]+)\s*:\s*(.*)$', line)
+                kv_match = re.match(r"^\s*([a-zA-Z0-9_]+)\s*:\s*(.*)$", line)
                 if kv_match:
                     key = kv_match.group(1)
                     all_keys.add(key)
@@ -86,6 +87,7 @@ def detect_audit_fields(audit_file: str, config_fields: set[str]) -> tuple[set[s
         logger.error(f"Failed to detect keys in {audit_file}: {e!s}")
         return set(), set(), set()
 
+
 # Keep old function name for backward compatibility
 def detect_missing_keys(audit_file: str, config_fields: set[str]) -> tuple[set[str], set[str]]:
     """Detect keys in an audit file and compare with config fields.
@@ -96,9 +98,11 @@ def detect_missing_keys(audit_file: str, config_fields: set[str]) -> tuple[set[s
     _all_keys, missing_keys, unexpected_keys = detect_audit_fields(audit_file, config_fields)
     return missing_keys, unexpected_keys
 
+
 def main() -> None:
     """Main function for testing audit_parse_detector."""
     import argparse
+
     parser = argparse.ArgumentParser(description="Detect keys in audit files.")
     parser.add_argument("audit_file", help="Input audit file")
     args = parser.parse_args()
@@ -119,6 +123,7 @@ def main() -> None:
     except Exception as e:
         logger.error(f"Execution failed: {e!s}")
         sys.exit(1)
+
 
 if __name__ == "__main__":
     main()

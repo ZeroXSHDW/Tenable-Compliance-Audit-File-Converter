@@ -1,4 +1,5 @@
 """Tests for audit_utils module."""
+
 from __future__ import annotations
 
 import json
@@ -22,7 +23,7 @@ class TestDetectEncoding(unittest.TestCase):
         """Test detect_encoding with ASCII content."""
         from audit_utils import detect_encoding
 
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.txt', delete=False, encoding='ascii') as f:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".txt", delete=False, encoding="ascii") as f:
             f.write("This is ASCII content\nWith multiple lines\n")
             f.flush()
 
@@ -34,7 +35,7 @@ class TestDetectEncoding(unittest.TestCase):
         """Test detect_encoding with UTF-8 content."""
         from audit_utils import detect_encoding
 
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.txt', delete=False, encoding='utf-8') as f:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".txt", delete=False, encoding="utf-8") as f:
             f.write("UTF-8 content with special chars: café, naïve\n")
             f.flush()
 
@@ -51,7 +52,7 @@ class TestDetectEncoding(unittest.TestCase):
         """
         from audit_utils import detect_encoding
 
-        with tempfile.NamedTemporaryFile(mode='wb', suffix='.txt', delete=False) as f:
+        with tempfile.NamedTemporaryFile(mode="wb", suffix=".txt", delete=False) as f:
             f.write(b"valid start \xff\xfe invalid bytes valid end\n")
             f.flush()
 
@@ -83,7 +84,7 @@ class TestValidateJsonFile(unittest.TestCase):
         """Test validate_json_file with valid JSON file."""
         from audit_utils import validate_json_file
 
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False, encoding='utf-8') as f:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False, encoding="utf-8") as f:
             json.dump({"test": "data"}, f)
             f.flush()
 
@@ -94,7 +95,7 @@ class TestValidateJsonFile(unittest.TestCase):
         """Test validate_json_file with invalid JSON file."""
         from audit_utils import validate_json_file
 
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False, encoding='utf-8') as f:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False, encoding="utf-8") as f:
             f.write("{invalid json content")
             f.flush()
 
@@ -213,7 +214,7 @@ class TestGetConfigChecksum(unittest.TestCase):
         """Test that get_config_checksum returns a SHA256 hex string."""
         from audit_utils import get_config_checksum
 
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as f:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
             json.dump({"test": "config"}, f)
             f.flush()
 
@@ -221,13 +222,13 @@ class TestGetConfigChecksum(unittest.TestCase):
 
             # Should be a 64-character hex string
             self.assertEqual(len(checksum), 64)
-            self.assertTrue(all(c in '0123456789abcdef' for c in checksum))
+            self.assertTrue(all(c in "0123456789abcdef" for c in checksum))
 
     def test_get_config_checksum_consistent(self) -> None:
         """Test that same file produces same checksum."""
         from audit_utils import get_config_checksum
 
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as f:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
             json.dump({"test": "config"}, f)
             f.flush()
 
@@ -252,12 +253,13 @@ class TestCachedConfig(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             config_path = Path(tmp) / "config.json"
             config = {"test": "value", "number": 42}
-            with open(config_path, 'w', encoding='utf-8') as f:
+            with open(config_path, "w", encoding="utf-8") as f:
                 json.dump(config, f)
 
             # Change CWD to temp dir
             old_cwd = Path.cwd()
             import os
+
             os.chdir(tmp)
 
             try:
@@ -273,12 +275,13 @@ class TestCachedConfig(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             config_path = Path(tmp) / "config.json"
             config = {"test": "value"}
-            with open(config_path, 'w', encoding='utf-8') as f:
+            with open(config_path, "w", encoding="utf-8") as f:
                 json.dump(config, f)
 
             # Change CWD to temp dir
             old_cwd = Path.cwd()
             import os
+
             os.chdir(tmp)
 
             try:
@@ -303,7 +306,7 @@ class TestVerifyConfigUnchanged(unittest.TestCase):
         """Test that verify_config_unchanged returns True for unchanged config."""
         from audit_utils import get_config_checksum, verify_config_unchanged
 
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as f:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
             json.dump({"test": "config"}, f)
             f.flush()
 
@@ -318,7 +321,7 @@ class TestVerifyConfigUnchanged(unittest.TestCase):
         """Test that verify_config_unchanged returns False after config modification."""
         from audit_utils import get_config_checksum, verify_config_unchanged
 
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as f:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
             json.dump({"test": "config"}, f)
             f.flush()
 
@@ -326,7 +329,7 @@ class TestVerifyConfigUnchanged(unittest.TestCase):
             original_checksum = get_config_checksum(f.name)
 
             # Modify the config file
-            with open(f.name, 'w', encoding='utf-8') as f2:
+            with open(f.name, "w", encoding="utf-8") as f2:
                 json.dump({"test": "modified"}, f2)
 
             # Verify should return False

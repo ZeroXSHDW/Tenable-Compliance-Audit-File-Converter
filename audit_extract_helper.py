@@ -15,6 +15,7 @@ try:
     import openpyxl
     from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
     from openpyxl.utils import get_column_letter
+
     OPENPYXL_AVAILABLE = True
 except ImportError:
     openpyxl = None  # type: ignore
@@ -78,6 +79,7 @@ __changelog__ = """
 - Added tests for edge cases (empty items, empty fields, empty JSON)
 """
 
+
 def ensure_dependencies(logger: logging.Logger, output_formats: list[str]) -> None:
     """Ensure required dependencies are installed."""
     # Check if xlsx is in output_formats and openpyxl is needed
@@ -85,6 +87,7 @@ def ensure_dependencies(logger: logging.Logger, output_formats: list[str]) -> No
         logger.error("openpyxl is not installed. Install it using 'pip install openpyxl==3.1.3'")
         raise ImportError("openpyxl is not installed")
     # html is a built-in Python module, always available
+
 
 def write_xlsx(
     xlsx_file: str,
@@ -113,10 +116,11 @@ def write_xlsx(
 
         # Define styles
         bold_font = Font(bold=True)
-        thin_border = Border(left=Side(style='thin'), right=Side(style='thin'),
-                            top=Side(style='thin'), bottom=Side(style='thin'))
-        wrap_alignment = Alignment(wrap_text=True, vertical='top')
-        light_gray_fill = PatternFill(start_color='EEEEEE', end_color='EEEEEE', fill_type='solid')
+        thin_border = Border(
+            left=Side(style="thin"), right=Side(style="thin"), top=Side(style="thin"), bottom=Side(style="thin")
+        )
+        wrap_alignment = Alignment(wrap_text=True, vertical="top")
+        light_gray_fill = PatternFill(start_color="EEEEEE", end_color="EEEEEE", fill_type="solid")
 
         # Write headers
         for col_idx, field in enumerate(fields, start=1):
@@ -139,15 +143,12 @@ def write_xlsx(
 
         # Auto-adjust column widths
         for col_idx, field in enumerate(fields, start=1):
-            max_length = max(
-                len(str(field)),
-                max((len(str(item.get(field, ""))) for item in items), default=0)
-            )
+            max_length = max(len(str(field)), max((len(str(item.get(field, ""))) for item in items), default=0))
             adjusted_width = min(max_length + 2, 50)  # Cap at 50 characters
             ws.column_dimensions[get_column_letter(col_idx)].width = adjusted_width
 
         # Freeze top row
-        ws.freeze_panes = ws['A2']
+        ws.freeze_panes = ws["A2"]
 
         # Save workbook
         wb.save(xlsx_file)
@@ -155,6 +156,7 @@ def write_xlsx(
     except Exception as e:
         logger.error(f"Failed to write XLSX file {xlsx_file}: {e!s}")
         raise
+
 
 def write_html(
     html_file: str,
@@ -171,9 +173,9 @@ def write_html(
         logger.warning("No items to write to HTML, creating table with headers only")
 
     try:
-        with open(html_file, 'w', encoding='utf-8') as f:
+        with open(html_file, "w", encoding="utf-8") as f:
             f.write("<!DOCTYPE html>\n<html>\n<head>\n")
-            f.write("<meta charset=\"utf-8\">\n")
+            f.write('<meta charset="utf-8">\n')
             f.write("<title>Audit Data</title>\n")
             f.write("<style>\n")
             f.write("table { border-collapse: collapse; width: 100%; }\n")
@@ -202,10 +204,11 @@ def write_html(
         logger.error(f"Failed to write HTML file {html_file}: {e!s}")
         raise
 
+
 def process_file(json_file: str, output_dir: str, config: dict[str, Any], logger: logging.Logger) -> None:
     """Process a JSON file to generate XLSX and HTML files."""
     # Ensure config has required directories
-    debug_dir = config.get('directories', {}).get('debug_dir', 'debug')
+    debug_dir = config.get("directories", {}).get("debug_dir", "debug")
     os.makedirs(debug_dir, exist_ok=True)
 
     # Initialize XLSX conversion logger early
@@ -219,14 +222,14 @@ def process_file(json_file: str, output_dir: str, config: dict[str, Any], logger
             return
 
         # Get platform-specific output directories
-        output_config = config.get('output', {})
-        xlsx_dir = output_config.get('xlsx_dir', os.path.join(output_dir, "xlsx"))
-        html_dir = output_config.get('html_dir', os.path.join(output_dir, "html"))
+        output_config = config.get("output", {})
+        xlsx_dir = output_config.get("xlsx_dir", os.path.join(output_dir, "xlsx"))
+        html_dir = output_config.get("html_dir", os.path.join(output_dir, "html"))
         os.makedirs(xlsx_dir, exist_ok=True)
         os.makedirs(html_dir, exist_ok=True)
 
         # Ensure dependencies
-        output_formats = output_config.get('output_format', ['xlsx'])
+        output_formats = output_config.get("output_format", ["xlsx"])
         # Ensure output_formats is a list
         if isinstance(output_formats, str):
             output_formats = [output_formats]
@@ -234,7 +237,7 @@ def process_file(json_file: str, output_dir: str, config: dict[str, Any], logger
 
         # Load JSON data
         start_time = time.time()
-        with open(json_file, encoding='utf-8') as f:
+        with open(json_file, encoding="utf-8") as f:
             items: list[dict[str, Any]] = json.load(f)
         load_time = time.time() - start_time
 
@@ -244,28 +247,28 @@ def process_file(json_file: str, output_dir: str, config: dict[str, Any], logger
             return
 
         # Determine fields, ensuring 'description' is first
-        fields = config.get('fields', [])
+        fields = config.get("fields", [])
         if not fields:
-            fields = ['description', *sorted({k for item in items for k in item if k != 'description'})]
+            fields = ["description", *sorted({k for item in items for k in item if k != "description"})]
             logger.info(f"Using detected fields for {json_file}: {fields}")
             xlsx_logger.info(f"Using detected fields for {json_file}: {fields}")
 
         filename = os.path.splitext(os.path.basename(json_file))[0]
         if filename.startswith("extracted_data_"):
-            filename = filename[len("extracted_data_"):]
+            filename = filename[len("extracted_data_") :]
 
         write_time = 0.0
         xlsx_file = ""
 
         # Generate XLSX
-        if 'xlsx' in output_formats:
+        if "xlsx" in output_formats:
             xlsx_file = os.path.join(xlsx_dir, f"extracted_{filename}.xlsx")
             start_write_time = time.time()
             write_xlsx(xlsx_file, fields, items, config, logger)
             write_time = time.time() - start_write_time
 
         # Generate HTML
-        if 'html' in output_formats:
+        if "html" in output_formats:
             html_file = os.path.join(html_dir, f"extracted_{filename}.html")
             write_html(html_file, fields, items, config, logger)
 
@@ -286,6 +289,7 @@ def process_file(json_file: str, output_dir: str, config: dict[str, Any], logger
             xlsx_logger.error(f"Failed to process {json_file}: {e!s}")
         raise
 
+
 def main() -> None:
     """Main function to test the audit_extract_helper module."""
     parser = argparse.ArgumentParser(description="Process JSON files to XLSX and HTML.")
@@ -297,18 +301,15 @@ def main() -> None:
         "directories": {"debug_dir": "debug"},
         "fields": ["description", "type", "cmd", "value"],
         "output": {"output_format": ["xlsx", "html"]},
-        "logging": {
-            "level": "INFO",
-            "format": "%(asctime)s - %(levelname)s - %(message)s"
-        }
+        "logging": {"level": "INFO", "format": "%(asctime)s - %(levelname)s - %(message)s"},
     }
     logger = logging.getLogger("audit_extract_helper")
     logger.setLevel(logging.INFO)
     # Clear any existing handlers to avoid duplicates
     logger.handlers.clear()
-    os.makedirs(config['directories']['debug_dir'], exist_ok=True)
-    handler = logging.FileHandler(os.path.join(config['directories']['debug_dir'], "extract_helper_main_log.txt"))
-    handler.setFormatter(logging.Formatter(config['logging']['format']))
+    os.makedirs(config["directories"]["debug_dir"], exist_ok=True)
+    handler = logging.FileHandler(os.path.join(config["directories"]["debug_dir"], "extract_helper_main_log.txt"))
+    handler.setFormatter(logging.Formatter(config["logging"]["format"]))
     logger.addHandler(handler)
 
     try:
@@ -317,6 +318,7 @@ def main() -> None:
     except Exception as e:
         logger.error(f"Execution failed: {e!s}")
         sys.exit(1)
+
 
 if __name__ == "__main__":
     main()

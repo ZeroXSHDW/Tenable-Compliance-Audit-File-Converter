@@ -1,4 +1,5 @@
 """Smoke tests for audit parsers (no Tenable tarball required)."""
+
 from __future__ import annotations
 
 import json
@@ -60,9 +61,7 @@ class TestAuditParserMoreTests(unittest.TestCase):
 
     def test_detect_audit_fields_returns_tuple(self) -> None:
         """Test that detect_audit_fields returns a tuple of three sets."""
-        all_keys, missing_keys, unexpected_keys = detect_audit_fields(
-            str(FIXTURE), {"description", "type"}
-        )
+        all_keys, missing_keys, unexpected_keys = detect_audit_fields(str(FIXTURE), {"description", "type"})
         self.assertIsInstance(all_keys, set)
         self.assertIsInstance(missing_keys, set)
         self.assertIsInstance(unexpected_keys, set)
@@ -123,7 +122,7 @@ description: Variable description
 type: VARIABLE
 </variable>
 """
-            with open(audit_path, 'w', encoding='utf-8') as f:
+            with open(audit_path, "w", encoding="utf-8") as f:
                 f.write(audit_content)
 
             all_keys, _, _ = detect_audit_fields(str(audit_path), {"description", "type"})
@@ -146,9 +145,7 @@ class TestAuditParserEdgeCases(unittest.TestCase):
             audit_path = Path(tmp) / "empty.audit"
             audit_path.write_text("")
 
-            all_keys, missing_keys, unexpected_keys = detect_audit_fields(
-                str(audit_path), {"description", "type"}
-            )
+            all_keys, missing_keys, unexpected_keys = detect_audit_fields(str(audit_path), {"description", "type"})
             self.assertEqual(all_keys, set())
             self.assertEqual(missing_keys, {"description", "type"})
             self.assertEqual(unexpected_keys, set())
@@ -159,9 +156,7 @@ class TestAuditParserEdgeCases(unittest.TestCase):
             audit_path = Path(tmp) / "comments.audit"
             audit_path.write_text("# This is a comment\n# Another comment\n")
 
-            all_keys, missing_keys, _unexpected_keys = detect_audit_fields(
-                str(audit_path), {"description", "type"}
-            )
+            all_keys, missing_keys, _unexpected_keys = detect_audit_fields(str(audit_path), {"description", "type"})
             self.assertEqual(all_keys, set())
             self.assertEqual(missing_keys, {"description", "type"})
 
@@ -176,9 +171,7 @@ invalid-key: should be ignored
 another.key: also ignored
 </item>""")
 
-            all_keys, _, _ = detect_audit_fields(
-                str(audit_path), {"description", "type"}
-            )
+            all_keys, _, _ = detect_audit_fields(str(audit_path), {"description", "type"})
             self.assertIn("description", all_keys)
             self.assertIn("type", all_keys)
             self.assertNotIn("invalid-key", all_keys)
@@ -186,9 +179,7 @@ another.key: also ignored
 
     def test_detect_missing_keys_backward_compatibility(self) -> None:
         """Test that detect_missing_keys still works for backward compatibility."""
-        missing, unexpected = detect_missing_keys(
-            str(FIXTURE), {"description", "type", "cmd", "value"}
-        )
+        missing, unexpected = detect_missing_keys(str(FIXTURE), {"description", "type", "cmd", "value"})
         self.assertIsInstance(missing, set)
         self.assertIsInstance(unexpected, set)
         self.assertEqual(missing, set())

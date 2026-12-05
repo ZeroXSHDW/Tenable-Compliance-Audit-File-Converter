@@ -21,6 +21,7 @@ class TestSecurityScannerSecrets(unittest.TestCase):
     def tearDown(self):
         """Clean up test fixtures."""
         import shutil
+
         shutil.rmtree(self.test_dir, ignore_errors=True)
 
     def test_scan_detects_api_key(self):
@@ -47,7 +48,9 @@ class TestSecurityScannerSecrets(unittest.TestCase):
     def test_scan_detects_private_key(self):
         """Test that private keys are detected."""
         test_file = self.test_dir / "keys.pem"
-        test_file.write_text("-----BEGIN RSA PRIVATE KEY-----\nMIIEpAIBAAKCAQEAwJENcRev+eXZKvhhWLiV3Lz2M4Bx...\n-----END RSA PRIVATE KEY-----\n")
+        test_file.write_text(
+            "-----BEGIN RSA PRIVATE KEY-----\nMIIEpAIBAAKCAQEAwJENcRev+eXZKvhhWLiV3Lz2M4Bx...\n-----END RSA PRIVATE KEY-----\n"
+        )
 
         findings = self.scanner.scan_secrets()
         key_findings = [f for f in findings if "Private Key" in f["pattern"]]
@@ -99,6 +102,7 @@ class TestSecurityScannerVulnerabilities(unittest.TestCase):
     def tearDown(self):
         """Clean up test fixtures."""
         import shutil
+
         shutil.rmtree(self.test_dir, ignore_errors=True)
 
     def test_detect_eval_usage(self):
@@ -181,6 +185,7 @@ class TestSecurityScannerDependencyCheck(unittest.TestCase):
     def tearDown(self):
         """Clean up test fixtures."""
         import shutil
+
         shutil.rmtree(self.test_dir, ignore_errors=True)
 
     def test_check_dependencies_returns_list(self):
@@ -206,15 +211,13 @@ class TestSecurityScannerHardcodedSecrets(unittest.TestCase):
     def tearDown(self):
         """Clean up test fixtures."""
         import shutil
+
         shutil.rmtree(self.test_dir, ignore_errors=True)
 
     def test_detect_hardcoded_api_key_in_config(self):
         """Test detection of hardcoded API key in config.json."""
         config_file = self.test_dir / "config.json"
-        config_file.write_text(json.dumps({
-            "api_key": "sk-test-key-12345",
-            "name": "test"
-        }))
+        config_file.write_text(json.dumps({"api_key": "sk-test-key-12345", "name": "test"}))
 
         findings = self.scanner.check_hardcoded_secrets()
         api_key_findings = [f for f in findings if "API key" in f["issue"]]
@@ -224,11 +227,7 @@ class TestSecurityScannerHardcodedSecrets(unittest.TestCase):
     def test_no_findings_for_safe_config(self):
         """Test that safe config doesn't trigger findings."""
         config_file = self.test_dir / "config.json"
-        config_file.write_text(json.dumps({
-            "name": "test",
-            "version": "1.0.0",
-            "debug": False
-        }))
+        config_file.write_text(json.dumps({"name": "test", "version": "1.0.0", "debug": False}))
 
         findings = self.scanner.check_hardcoded_secrets()
         self.assertEqual(len(findings), 0, "Safe config should have no findings")
@@ -245,6 +244,7 @@ class TestSecurityScannerReportGeneration(unittest.TestCase):
     def tearDown(self):
         """Clean up test fixtures."""
         import shutil
+
         shutil.rmtree(self.test_dir, ignore_errors=True)
 
     def test_generate_json_report(self):
@@ -306,6 +306,7 @@ class TestSecurityScannerIntegration(unittest.TestCase):
     def tearDown(self):
         """Clean up test fixtures."""
         import shutil
+
         shutil.rmtree(self.test_dir, ignore_errors=True)
 
     def test_run_all_scans_integration(self):
@@ -328,11 +329,7 @@ class TestSecurityScannerIntegration(unittest.TestCase):
         self.assertIn("summary", results)
 
         # Check that vulnerabilities were detected
-        self.assertGreater(
-            results["summary"]["total_vulnerabilities"],
-            0,
-            "Vulnerabilities should be detected"
-        )
+        self.assertGreater(results["summary"]["total_vulnerabilities"], 0, "Vulnerabilities should be detected")
 
     def test_exclude_directories(self):
         """Test that excluded directories are not scanned."""
@@ -364,6 +361,7 @@ class TestSecurityScannerEdgeCases(unittest.TestCase):
     def tearDown(self):
         """Clean up test fixtures."""
         import shutil
+
         shutil.rmtree(self.test_dir, ignore_errors=True)
 
     def test_empty_directory(self):
@@ -440,43 +438,33 @@ subprocess.call(cmd, shell=True, shell=True)
 
         # pycache file should not be scanned
         pyc_findings = [f for f in findings if "__pycache__" in f["file"]]
-        self.assertEqual(len(pyc_findings), 0,
-                         "Files in __pycache__ should not be scanned")
+        self.assertEqual(len(pyc_findings), 0, "Files in __pycache__ should not be scanned")
 
     def test_check_hardcoded_secrets_with_secrets(self):
         """Test detection of secrets in config.json."""
         config_file = self.test_dir / "config.json"
-        config_file.write_text(json.dumps({
-            "api_key": "sk-test-key-12345",
-            "name": "test"
-        }))
+        config_file.write_text(json.dumps({"api_key": "sk-test-key-12345", "name": "test"}))
 
         findings = self.scanner.check_hardcoded_secrets()
         api_key_findings = [f for f in findings if "API key" in f["issue"]]
 
-        self.assertGreater(len(api_key_findings), 0,
-                           "Hardcoded API key in config should be detected")
+        self.assertGreater(len(api_key_findings), 0, "Hardcoded API key in config should be detected")
 
     def test_check_hardcoded_secrets_with_password(self):
         """Test detection of password in config.json."""
         config_file = self.test_dir / "config.json"
-        config_file.write_text(json.dumps({
-            "password": "secret123",
-            "name": "test"
-        }))
+        config_file.write_text(json.dumps({"password": "secret123", "name": "test"}))
 
         findings = self.scanner.check_hardcoded_secrets()
         password_findings = [f for f in findings if "Password" in f["issue"]]
 
-        self.assertGreater(len(password_findings), 0,
-                           "Password in config should be detected")
+        self.assertGreater(len(password_findings), 0, "Password in config should be detected")
 
     def test_verify_no_secrets_in_git_not_in_git_dir(self):
         """Test git secret check doesn't crash outside git repo."""
         # Using a temp directory that's not a git repo
         findings = self.scanner.verify_no_secrets_in_git()
-        self.assertIsInstance(findings, list,
-                              "Should return a list even outside git repo")
+        self.assertIsInstance(findings, list, "Should return a list even outside git repo")
 
     def test_print_summary_with_no_findings(self):
         """Test print_summary works with no findings."""

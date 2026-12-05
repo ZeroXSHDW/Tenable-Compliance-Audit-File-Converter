@@ -8,6 +8,7 @@ import sys
 # Gracefully handle chardet import
 try:
     import chardet
+
     CHARDET_AVAILABLE = True
 except ImportError:
     chardet = None  # type: ignore
@@ -62,10 +63,10 @@ __changelog__ = """
 """
 
 # Module-level logger
-logger = logging.getLogger('audit_utils')
+logger = logging.getLogger("audit_utils")
 
 # Default log format shared across all pipeline loggers
-DEFAULT_LOG_FORMAT = '%(asctime)s - %(levelname)s - %(message)s'
+DEFAULT_LOG_FORMAT = "%(asctime)s - %(levelname)s - %(message)s"
 
 
 def resolve_log_level(level: str | None, parent_logger: logging.Logger | None = None) -> int:
@@ -74,7 +75,7 @@ def resolve_log_level(level: str | None, parent_logger: logging.Logger | None = 
     Falls back to logging.INFO for invalid or missing level names,
     optionally warning via the provided logger.
     """
-    numeric_level = getattr(logging, level or '', None)
+    numeric_level = getattr(logging, level or "", None)
     if not isinstance(numeric_level, int):
         if parent_logger is not None:
             parent_logger.warning(f"Invalid logging level '{level}', defaulting to INFO")
@@ -94,21 +95,22 @@ def make_file_logger(
     conversion stages: clear stale handlers, attach a single FileHandler
     with the configured format, and resolve the level safely.
     """
-    os.makedirs(os.path.dirname(log_file) or '.', exist_ok=True)
+    os.makedirs(os.path.dirname(log_file) or ".", exist_ok=True)
     log = logging.getLogger(name)
     # Clear any existing handlers to avoid using stale FileHandlers from previous runs
     log.handlers.clear()
-    handler = logging.FileHandler(log_file, encoding='utf-8')
-    log_format = (config or {}).get('logging', {}).get('format', DEFAULT_LOG_FORMAT)
+    handler = logging.FileHandler(log_file, encoding="utf-8")
+    log_format = (config or {}).get("logging", {}).get("format", DEFAULT_LOG_FORMAT)
     handler.setFormatter(logging.Formatter(log_format))
     log.addHandler(handler)
-    log.setLevel(resolve_log_level(level or (config or {}).get('logging', {}).get('level'), log))
+    log.setLevel(resolve_log_level(level or (config or {}).get("logging", {}).get("level"), log))
     return log
+
 
 def setup_logger(name: str, log_file: str, config: dict) -> logging.Logger:
     """Set up a logger with file and console output."""
     logger = logging.getLogger(name)
-    level = config.get('logging', {}).get('level', 'INFO')
+    level = config.get("logging", {}).get("level", "INFO")
     # Safely resolve the logging level; fall back to INFO for invalid names
     numeric_level = getattr(logging, level, None)
     if not isinstance(numeric_level, int):
@@ -121,13 +123,13 @@ def setup_logger(name: str, log_file: str, config: dict) -> logging.Logger:
         log_dir = os.path.dirname(log_file)
         if log_dir:
             os.makedirs(log_dir, exist_ok=True)
-        file_handler = logging.FileHandler(log_file, encoding='utf-8')
-        log_format = config.get('logging', {}).get('format', '%(asctime)s - %(levelname)s - %(message)s')
+        file_handler = logging.FileHandler(log_file, encoding="utf-8")
+        log_format = config.get("logging", {}).get("format", "%(asctime)s - %(levelname)s - %(message)s")
         file_handler.setFormatter(logging.Formatter(log_format))
         logger.addHandler(file_handler)
 
         console_handler = logging.StreamHandler(sys.stdout)
-        console_handler.setFormatter(logging.Formatter('%(levelname)s: %(message)s'))
+        console_handler.setFormatter(logging.Formatter("%(levelname)s: %(message)s"))
         logger.addHandler(console_handler)
 
     return logger
@@ -155,7 +157,7 @@ def init_config(config_path: str, default_config: dict | None = None, logger: lo
     """
     try:
         if os.path.isfile(config_path):
-            with open(config_path, encoding='utf-8') as f:
+            with open(config_path, encoding="utf-8") as f:
                 config = json.load(f)
             if logger:
                 logger.info(f"Loaded config from {config_path}")
@@ -163,8 +165,8 @@ def init_config(config_path: str, default_config: dict | None = None, logger: lo
         else:
             if default_config is None:
                 default_config = _default_config()
-            os.makedirs(os.path.dirname(config_path) or '.', exist_ok=True)
-            with open(config_path, 'w', encoding='utf-8') as f:
+            os.makedirs(os.path.dirname(config_path) or ".", exist_ok=True)
+            with open(config_path, "w", encoding="utf-8") as f:
                 json.dump(default_config, f, indent=4)
             if logger:
                 logger.info(f"Created default config at {config_path}")
@@ -182,30 +184,37 @@ def _default_config() -> dict:
             "audit_dir": "audit files",
             "output_dir": "output files",
             "debug_dir": "debug",
-            "config_file": "config.json"
+            "config_file": "config.json",
         },
         "preprocessing": {
             "key_fields": [
-                "description", "type", "cmd", "value", "file_path", "registry_key",
-                "sql_query", "policy_name", "check_type", "systemvalue", "reg_key",
-                "wmi_request", "info", "solution", "reference", "see_also"
+                "description",
+                "type",
+                "cmd",
+                "value",
+                "file_path",
+                "registry_key",
+                "sql_query",
+                "policy_name",
+                "check_type",
+                "systemvalue",
+                "reg_key",
+                "wmi_request",
+                "info",
+                "solution",
+                "reference",
+                "see_also",
             ]
         },
-        "logging": {
-            "level": "INFO",
-            "format": "%(asctime)s - %(levelname)s - %(message)s"
-        },
-        "output": {
-            "output_format": ["xlsx", "html"],
-            "parallel_processing": True
-        }
+        "logging": {"level": "INFO", "format": "%(asctime)s - %(levelname)s - %(message)s"},
+        "output": {"output_format": ["xlsx", "html"], "parallel_processing": True},
     }
 
 
 def get_config_checksum(config_path: str) -> str:
     """Calculate SHA256 checksum of config file."""
     try:
-        with open(config_path, 'rb') as f:
+        with open(config_path, "rb") as f:
             return hashlib.sha256(f.read()).hexdigest()
     except Exception as e:
         logger.error(f"Failed to calculate checksum for {config_path}: {e!s}")
@@ -219,7 +228,7 @@ def cached_config(config_path: str = "config.json") -> dict:
     to eliminate unnecessary disk I/O and temp-file management.
     """
     try:
-        with open(config_path, encoding='utf-8') as f:
+        with open(config_path, encoding="utf-8") as f:
             config = json.load(f)
         return config
     except Exception as e:
@@ -236,21 +245,20 @@ def verify_config_unchanged(config_path: str, original_checksum: str) -> bool:
     if current_checksum != original_checksum:
         logger.warning(
             "Config file %s modified! Original checksum: %s, Current: %s",
-            config_path, original_checksum, current_checksum
+            config_path,
+            original_checksum,
+            current_checksum,
         )
         return False
     else:
-        logger.info(
-            "Config file %s unchanged, checksum: %s",
-            config_path, current_checksum
-        )
+        logger.info("Config file %s unchanged, checksum: %s", config_path, current_checksum)
         return True
 
 
 def detect_encoding(file_path: str, logger: logging.Logger) -> tuple[str, str]:
     """Detect file encoding and read content."""
     try:
-        with open(file_path, 'rb') as f:
+        with open(file_path, "rb") as f:
             raw_data = f.read()
 
         # Sample first 64KB for chardet detection to speed up large files
@@ -259,10 +267,10 @@ def detect_encoding(file_path: str, logger: logging.Logger) -> tuple[str, str]:
 
         if CHARDET_AVAILABLE:
             result = chardet.detect(sample)
-            encoding = result['encoding'] or 'utf-8'
+            encoding = result["encoding"] or "utf-8"
         else:
             # Fallback to utf-8 if chardet is not available
-            encoding = 'utf-8'
+            encoding = "utf-8"
 
         try:
             content = raw_data.decode(encoding)
@@ -270,17 +278,17 @@ def detect_encoding(file_path: str, logger: logging.Logger) -> tuple[str, str]:
             # Fallback to utf-8 with errors ignored
             # UTF-8 BOM is stripped in the caller (data_extract_to_json) for reliable block parsing
             logger.warning(f"Failed to decode {file_path} with {encoding}, falling back to utf-8 with errors ignored")
-            content = raw_data.decode('utf-8', errors='ignore')
+            content = raw_data.decode("utf-8", errors="ignore")
         return encoding, content
     except Exception as e:
         logger.error(f"Failed to detect encoding for {file_path}: {e!s}")
-        return 'utf-8', ""
+        return "utf-8", ""
 
 
 def validate_json_file(json_file: str, logger: logging.Logger) -> bool:
     """Validate JSON file integrity."""
     try:
-        with open(json_file, encoding='utf-8') as f:
+        with open(json_file, encoding="utf-8") as f:
             json.load(f)
         return True
     except (OSError, json.JSONDecodeError) as e:
@@ -302,11 +310,11 @@ def sanitize_cell_value(value: str, field: str, file_path: str) -> str:
     # Prevent Excel formula injection: prefix values starting with '='
     # with an apostrophe so openpyxl stores them as literal inline
     # strings instead of <f> formula elements.
-    if value.startswith('='):
+    if value.startswith("="):
         value = "'" + value
     # XLSX doesn't allow null bytes or most control characters (except tab, newline, return)
     # Replace invalid characters with a placeholder
-    sanitized = re.sub(r'[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]', '[INVALID_CHAR]', value)
+    sanitized = re.sub(r"[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]", "[INVALID_CHAR]", value)
     if sanitized != value:
         logger.debug(f"Sanitized cell value in {file_path}, field '{field}': {value[:50]}... to {sanitized[:50]}...")
     return sanitized

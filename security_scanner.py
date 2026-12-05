@@ -24,10 +24,7 @@ from pathlib import Path
 from typing import Any, ClassVar
 
 # Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s - %(levelname)s - %(message)s"
-)
+logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger("security_scanner")
 
 # Project root directory
@@ -39,43 +36,48 @@ class SecurityScanner:
 
     # Patterns that might indicate secrets
     SECRET_PATTERNS: ClassVar[dict[str, re.Pattern[str]]] = {
-        "API Key": re.compile(
-            r'(?i)(api[_-]?key|apikey)\s*[=:]\s*["\']?[a-zA-Z0-9_\-]{16,}["\']?'
-        ),
-        "Password": re.compile(
-            r'(?i)(password|passwd|pwd)\s*[=:]\s*["\']?[a-zA-Z0-9_\-]{8,}["\']?'
-        ),
-        "Secret Key": re.compile(
-            r'(?i)(secret[_-]?key|secretkey)\s*[=:]\s*["\']?[a-zA-Z0-9_\-]{16,}["\']?'
-        ),
-        "Token": re.compile(
-            r'(?i)(token|bearer)\s*[=:]\s*["\']?[a-zA-Z0-9_\-]{16,}["\']?'
-        ),
-        "AWS Key": re.compile(
-            r'(?i)(aws[_-]?access[_-]?key[_-]?id)\s*[=:]\s*["\']?[A-Z0-9]{20}["\']?'
-        ),
-        "AWS Secret": re.compile(
-            r'(?i)(aws[_-]?secret[_-]?access[_-]?key)\s*[=:]\s*["\']?[a-zA-Z0-9/+=]{40}["\']?'
-        ),
-        "Private Key": re.compile(
-            r'-----BEGIN (RSA |DSA |EC |OPENSSH )?PRIVATE KEY-----'
-        ),
+        "API Key": re.compile(r'(?i)(api[_-]?key|apikey)\s*[=:]\s*["\']?[a-zA-Z0-9_\-]{16,}["\']?'),
+        "Password": re.compile(r'(?i)(password|passwd|pwd)\s*[=:]\s*["\']?[a-zA-Z0-9_\-]{8,}["\']?'),
+        "Secret Key": re.compile(r'(?i)(secret[_-]?key|secretkey)\s*[=:]\s*["\']?[a-zA-Z0-9_\-]{16,}["\']?'),
+        "Token": re.compile(r'(?i)(token|bearer)\s*[=:]\s*["\']?[a-zA-Z0-9_\-]{16,}["\']?'),
+        "AWS Key": re.compile(r'(?i)(aws[_-]?access[_-]?key[_-]?id)\s*[=:]\s*["\']?[A-Z0-9]{20}["\']?'),
+        "AWS Secret": re.compile(r'(?i)(aws[_-]?secret[_-]?access[_-]?key)\s*[=:]\s*["\']?[a-zA-Z0-9/+=]{40}["\']?'),
+        "Private Key": re.compile(r"-----BEGIN (RSA |DSA |EC |OPENSSH )?PRIVATE KEY-----"),
     }
 
     # Files to scan for secrets
     SCAN_EXTENSIONS: ClassVar[set[str]] = {
-        ".py", ".js", ".ts", ".json", ".yaml", ".yml", ".md", ".txt",
-        ".sh", ".cfg", ".ini", ".pem"
+        ".py",
+        ".js",
+        ".ts",
+        ".json",
+        ".yaml",
+        ".yml",
+        ".md",
+        ".txt",
+        ".sh",
+        ".cfg",
+        ".ini",
+        ".pem",
     }
 
     # Directories to exclude from scanning
     EXCLUDE_DIRS: ClassVar[set[str]] = {
-        ".git", "__pycache__", ".pytest_cache", ".ruff_cache", ".mypy_cache",
-        "node_modules", ".venv", "venv", "env", "*.egg-info", "debug", "output files"
+        ".git",
+        "__pycache__",
+        ".pytest_cache",
+        ".ruff_cache",
+        ".mypy_cache",
+        "node_modules",
+        ".venv",
+        "venv",
+        "env",
+        "*.egg-info",
+        "debug",
+        "output files",
     }
 
-    def __init__(self, project_root: Path | None = None,
-                 output_dir: Path | None = None):
+    def __init__(self, project_root: Path | None = None, output_dir: Path | None = None):
         """Initialize the security scanner.
 
         Args:
@@ -99,7 +101,7 @@ class SecurityScanner:
                 "total_vulnerabilities": 0,
                 "total_lint_issues": 0,
                 "total_dependency_issues": 0,
-            }
+            },
         }
 
     def scan_secrets(self) -> list[dict[str, Any]]:
@@ -116,15 +118,15 @@ class SecurityScanner:
                     for line_num, line in enumerate(f, 1):
                         for pattern_name, pattern in self.SECRET_PATTERNS.items():
                             if pattern.search(line):
-                                findings.append({
-                                    "file": str(file_path.relative_to(self.project_root)),
-                                    "line": line_num,
-                                    "pattern": pattern_name,
-                                    "preview": line.strip()[:100],
-                                })
-                                logger.warning(
-                                    f"Potential {pattern_name} found in {file_path}:{line_num}"
+                                findings.append(
+                                    {
+                                        "file": str(file_path.relative_to(self.project_root)),
+                                        "line": line_num,
+                                        "pattern": pattern_name,
+                                        "preview": line.strip()[:100],
+                                    }
                                 )
+                                logger.warning(f"Potential {pattern_name} found in {file_path}:{line_num}")
             except Exception as e:
                 logger.debug(f"Error scanning {file_path}: {e}")
 
@@ -156,8 +158,7 @@ class SecurityScanner:
 
         return findings
 
-    def _analyze_ast(self, tree: ast.AST, file_path: str,
-                     source: str) -> list[dict[str, Any]]:
+    def _analyze_ast(self, tree: ast.AST, file_path: str, source: str) -> list[dict[str, Any]]:
         """Analyze AST for security issues.
 
         Args:
@@ -174,63 +175,72 @@ class SecurityScanner:
             # Check for eval() usage
             if isinstance(node, ast.Call):
                 if isinstance(node.func, ast.Name) and node.func.id == "eval":
-                    findings.append({
-                        "file": file_path,
-                        "line": node.lineno,
-                        "issue": "Use of eval() - potential code injection",
-                        "severity": "HIGH",
-                    })
+                    findings.append(
+                        {
+                            "file": file_path,
+                            "line": node.lineno,
+                            "issue": "Use of eval() - potential code injection",
+                            "severity": "HIGH",
+                        }
+                    )
 
                 # Check for exec() usage
                 if isinstance(node.func, ast.Name) and node.func.id == "exec":
-                    findings.append({
-                        "file": file_path,
-                        "line": node.lineno,
-                        "issue": "Use of exec() - potential code injection",
-                        "severity": "HIGH",
-                    })
-
-            # Check for subprocess call with shell=True
-            if (isinstance(node, ast.Call)
-                    and isinstance(node.func, ast.Attribute)
-                    and node.func.attr == "run"
-                    and isinstance(node.func.value, ast.Name)
-                    and node.func.value.id == "subprocess"):
-                for keyword in node.keywords:
-                    if (keyword.arg == "shell"
-                            and isinstance(keyword.value, ast.Constant)
-                            and keyword.value.value):
-                        findings.append({
+                    findings.append(
+                        {
                             "file": file_path,
                             "line": node.lineno,
-                            "issue": "subprocess with shell=True - potential command injection",
-                            "severity": "MEDIUM",
-                        })
+                            "issue": "Use of exec() - potential code injection",
+                            "severity": "HIGH",
+                        }
+                    )
+
+            # Check for subprocess call with shell=True
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr == "run"
+                and isinstance(node.func.value, ast.Name)
+                and node.func.value.id == "subprocess"
+            ):
+                for keyword in node.keywords:
+                    if keyword.arg == "shell" and isinstance(keyword.value, ast.Constant) and keyword.value.value:
+                        findings.append(
+                            {
+                                "file": file_path,
+                                "line": node.lineno,
+                                "issue": "subprocess with shell=True - potential command injection",
+                                "severity": "MEDIUM",
+                            }
+                        )
 
             # Check for pickle usage
             if isinstance(node, (ast.Import, ast.ImportFrom)):
                 module_names = []
                 if isinstance(node, ast.Import):
-                    module_names = [alias.name.split(".")[0]
-                                    for alias in node.names]
+                    module_names = [alias.name.split(".")[0] for alias in node.names]
                 elif isinstance(node, ast.ImportFrom) and node.module:
                     module_names = [node.module.split(".")[0]]
 
                 if "pickle" in module_names:
-                    findings.append({
-                        "file": file_path,
-                        "line": node.lineno or 0,
-                        "issue": "Use of pickle - potential deserialization vulnerability",
-                        "severity": "MEDIUM",
-                    })
+                    findings.append(
+                        {
+                            "file": file_path,
+                            "line": node.lineno or 0,
+                            "issue": "Use of pickle - potential deserialization vulnerability",
+                            "severity": "MEDIUM",
+                        }
+                    )
 
                 if "yaml" in module_names:
-                    findings.append({
-                        "file": file_path,
-                        "line": node.lineno or 0,
-                        "issue": "YAML module imported - ensure using safe_load(), not load()",
-                        "severity": "LOW",
-                    })
+                    findings.append(
+                        {
+                            "file": file_path,
+                            "line": node.lineno or 0,
+                            "issue": "YAML module imported - ensure using safe_load(), not load()",
+                            "severity": "LOW",
+                        }
+                    )
 
         return findings
 
@@ -249,20 +259,22 @@ class SecurityScanner:
                 cwd=self.project_root,
                 capture_output=True,
                 text=True,
-                timeout=60
+                timeout=60,
             )
             if result.returncode == 0:
                 # Check if stdout is not empty
                 try:
                     data = json.loads(result.stdout) if result.stdout.strip() else []
                     for vuln in data:
-                        findings.append({
-                            "package": vuln.get("package_name", "unknown"),
-                            "version": vuln.get("installed_version", "unknown"),
-                            "vulnerability": vuln.get("vulnerability_id", "unknown"),
-                            "severity": vuln.get("severity", "unknown"),
-                            "description": vuln.get("description", ""),
-                        })
+                        findings.append(
+                            {
+                                "package": vuln.get("package_name", "unknown"),
+                                "version": vuln.get("installed_version", "unknown"),
+                                "vulnerability": vuln.get("vulnerability_id", "unknown"),
+                                "severity": vuln.get("severity", "unknown"),
+                                "description": vuln.get("description", ""),
+                            }
+                        )
                 except json.JSONDecodeError:
                     pass
         except FileNotFoundError:
@@ -289,8 +301,7 @@ class SecurityScanner:
                     content = f.read()
 
                 # Check for obvious secrets in config
-                if any(keyword in content.lower()
-                         for keyword in ["password", "secret", "key", "token"]):
+                if any(keyword in content.lower() for keyword in ["password", "secret", "key", "token"]):
                     # Check specific patterns
                     patterns = [
                         (r'"api[_-]?key"', "API key in config"),
@@ -300,11 +311,13 @@ class SecurityScanner:
 
                     for pattern, description in patterns:
                         if re.search(pattern, content, re.IGNORECASE):
-                            findings.append({
-                                "file": "config.json",
-                                "issue": description,
-                                "severity": "MEDIUM",
-                            })
+                            findings.append(
+                                {
+                                    "file": "config.json",
+                                    "issue": description,
+                                    "severity": "MEDIUM",
+                                }
+                            )
             except Exception as e:
                 logger.debug(f"Error checking config.json: {e}")
 
@@ -324,31 +337,31 @@ class SecurityScanner:
                 cwd=self.project_root,
                 capture_output=True,
                 text=True,
-                timeout=10
+                timeout=10,
             )
 
             if result.returncode == 0:
                 # Scan recent commits for secrets
                 result = subprocess.run(
-                    ["git", "log", "--all", "-p", "-n", "10",
-                     "--", "*.py", "*.json", "*.yaml", "*.yml"],
+                    ["git", "log", "--all", "-p", "-n", "10", "--", "*.py", "*.json", "*.yaml", "*.yml"],
                     cwd=self.project_root,
                     capture_output=True,
                     text=True,
-                    timeout=30
+                    timeout=30,
                 )
 
                 if result.returncode == 0:
                     for pattern_name, pattern in self.SECRET_PATTERNS.items():
                         matches = pattern.findall(result.stdout)
                         if matches:
-                            findings.append({
-                                "source": "git_history",
-                                "issue": (f"Potential {pattern_name} found in "
-                                          f"recent git history"),
-                                "count": len(matches),
-                                "severity": "HIGH",
-                            })
+                            findings.append(
+                                {
+                                    "source": "git_history",
+                                    "issue": (f"Potential {pattern_name} found in recent git history"),
+                                    "count": len(matches),
+                                    "severity": "HIGH",
+                                }
+                            )
         except Exception as e:
             logger.debug(f"Error checking git history: {e}")
 
@@ -371,8 +384,7 @@ class SecurityScanner:
         secrets_findings = self.scan_secrets()
         # Filter out test files and prompt files for final report
         secrets_findings = [
-            f for f in secrets_findings
-            if not any(x in f["file"] for x in ["test_", "prompts/", ".pem"])
+            f for f in secrets_findings if not any(x in f["file"] for x in ["test_", "prompts/", ".pem"])
         ]
         self.results["findings"]["secrets"] = secrets_findings
         self.results["summary"]["total_secrets"] = len(secrets_findings)
@@ -397,8 +409,7 @@ class SecurityScanner:
         self.results["summary"]["total_vulnerabilities"] += len(vuln_findings)
         self.results["summary"]["total_dependency_issues"] += len(dep_findings)
 
-        logger.info(f"Security scan complete. Found "
-                    f"{sum(self.results['summary'].values())} issues.")
+        logger.info(f"Security scan complete. Found {sum(self.results['summary'].values())} issues.")
 
         return self.results
 
@@ -460,8 +471,7 @@ class SecurityScanner:
         if vulns:
             print(f"\n⚠️ CODE VULNERABILITIES: {len(vulns)} found")
             for finding in vulns:
-                print(f"  - {finding['file']}:{finding['line']} - "
-                      f"{finding['issue']} ({finding['severity']})")
+                print(f"  - {finding['file']}:{finding['line']} - {finding['issue']} ({finding['severity']})")
         else:
             print("\n✅ No code vulnerabilities found")
 
@@ -487,9 +497,7 @@ class SecurityScanner:
 
 def main() -> None:
     """Main entry point for security scanner."""
-    parser = argparse.ArgumentParser(
-        description="Security scanner for Tenable Compliance Audit File Converter"
-    )
+    parser = argparse.ArgumentParser(description="Security scanner for Tenable Compliance Audit File Converter")
     parser.add_argument(
         "--output-dir",
         type=Path,

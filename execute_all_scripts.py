@@ -114,20 +114,23 @@ __changelog__ = """
 - setup_field_accuracy_logger now delegates to audit_utils.make_file_logger
 """
 
+
 def setup_field_accuracy_logger(debug_dir: str, config: dict | None = None) -> logging.Logger:
     """Set up logger for field accuracy (file-only, fresh handlers)."""
     log_file = os.path.join(debug_dir, "field_accuracy_log.txt")
     return make_file_logger("field_accuracy", log_file, config or {})
 
+
 def save_platform_config(config: dict, platform: str, config_dir: str, logger: logging.Logger) -> str:
     """Save platform-specific config file."""
     os.makedirs(config_dir, exist_ok=True)
     config_path = os.path.join(config_dir, f"config_{platform}.json")
-    with open(config_path, 'w', encoding='utf-8') as f:
+    with open(config_path, "w", encoding="utf-8") as f:
         json.dump(config, f, indent=4)
     checksum = get_config_checksum(config_path)
     logger.info(f"Saved platform config {config_path} with checksum {checksum}")
     return config_path
+
 
 def detect_fields(audit_file: str, logger: logging.Logger) -> set[str]:
     """Detect fields in an audit file.
@@ -142,6 +145,7 @@ def detect_fields(audit_file: str, logger: logging.Logger) -> set[str]:
         logger.error(f"Failed to detect fields in {audit_file}: {e!s}")
         return set()
 
+
 def update_config_fields(
     audit_file: str,
     platform: str,
@@ -153,29 +157,28 @@ def update_config_fields(
     detected_fields = detect_fields(audit_file, logger)
 
     # Initialize config['fields'] and config['preprocessing']['key_fields']
-    if 'fields' not in config:
-        config['fields'] = []
-    if 'preprocessing' not in config:
-        config['preprocessing'] = {}
-    if 'key_fields' not in config['preprocessing']:
-        config['preprocessing']['key_fields'] = []
+    if "fields" not in config:
+        config["fields"] = []
+    if "preprocessing" not in config:
+        config["preprocessing"] = {}
+    if "key_fields" not in config["preprocessing"]:
+        config["preprocessing"]["key_fields"] = []
 
     # Ensure 'description' is always included (only once)
     if detected_fields:
-        config['fields'] = ['description', *sorted([f for f in detected_fields if f != 'description'])]
+        config["fields"] = ["description", *sorted([f for f in detected_fields if f != "description"])]
         logger.info(f"Automatically updated config for {audit_file}: fields={config['fields']}")
     else:
         # Only prepend 'description' if not already present
-        if 'description' not in config['fields']:
-            config['fields'] = ['description'] + config['fields']
+        if "description" not in config["fields"]:
+            config["fields"] = ["description"] + config["fields"]
         logger.warning(
-            "No fields detected for %s, using existing fields with description: %s",
-            audit_file, config['fields']
+            "No fields detected for %s, using existing fields with description: %s", audit_file, config["fields"]
         )
 
     # Log field accuracy
-    expected_fields = set(config['preprocessing']['key_fields'])
-    detected_field_set = set(config['fields'])
+    expected_fields = set(config["preprocessing"]["key_fields"])
+    detected_field_set = set(config["fields"])
     missing_fields = expected_fields - detected_field_set
     unexpected_fields = detected_field_set - expected_fields
 
@@ -190,19 +193,20 @@ def update_config_fields(
 
     return config
 
+
 def process_audit_file(audit_file: str, platform: str, output_dir: str, config: dict, logger: logging.Logger) -> bool:
     """Process a single audit file with the updated config."""
     try:
         # Skip if no fields defined
-        if not config.get('fields'):
+        if not config.get("fields"):
             logger.warning(f"No fields defined for {audit_file}, skipping processing")
             return False
 
         # Initialize config['directories']
-        if 'directories' not in config:
-            config['directories'] = {}
-        if 'config_file' not in config['directories']:
-            config['directories']['config_file'] = os.path.join(os.getcwd(), "config.json")
+        if "directories" not in config:
+            config["directories"] = {}
+        if "config_file" not in config["directories"]:
+            config["directories"]["config_file"] = os.path.join(os.getcwd(), "config.json")
 
         # Create platform-specific output directories
         json_dir = os.path.join(output_dir, "json", platform)
@@ -223,10 +227,10 @@ def process_audit_file(audit_file: str, platform: str, output_dir: str, config: 
                 return False
 
             # Process to XLSX and HTML
-            if 'output' not in config:
-                config['output'] = {}
-            config['output']['xlsx_dir'] = xlsx_dir
-            config['output']['html_dir'] = html_dir
+            if "output" not in config:
+                config["output"] = {}
+            config["output"]["xlsx_dir"] = xlsx_dir
+            config["output"]["html_dir"] = html_dir
             process_file(json_output, output_dir, config, logger)
             logger.info(f"Successfully processed {audit_file} to JSON, XLSX, and HTML")
         finally:
@@ -239,6 +243,7 @@ def process_audit_file(audit_file: str, platform: str, output_dir: str, config: 
     except Exception as e:
         logger.error(f"Failed to process {audit_file}: {e!s}")
         return False
+
 
 def compute_field_statistics(
     audit_dir: str,
@@ -253,10 +258,10 @@ def compute_field_statistics(
         "total_expected_fields": 0,
         "total_detected_fields": 0,
         "total_matched_fields": 0,
-        "platform_stats": {}
+        "platform_stats": {},
     }
 
-    expected_fields = set(config.get('preprocessing', {}).get('key_fields', []))
+    expected_fields = set(config.get("preprocessing", {}).get("key_fields", []))
 
     portal_audits_dir = os.path.join(audit_dir, "portal_audits")
 
@@ -301,15 +306,17 @@ def compute_field_statistics(
     field_logger.info(f"Total detected fields: {stats['total_detected_fields']}")
     field_logger.info(f"Total matched fields: {stats['total_matched_fields']}")
     accuracy = (
-        stats['total_matched_fields'] / stats['total_expected_fields'] * 100
-    ) if stats['total_expected_fields'] > 0 else 0
+        (stats["total_matched_fields"] / stats["total_expected_fields"] * 100)
+        if stats["total_expected_fields"] > 0
+        else 0
+    )
     field_logger.info(f"Overall accuracy: {accuracy:.2f}%")
 
     field_logger.info("Per-platform statistics:")
     for platform, p_stats in stats["platform_stats"].items():
         p_accuracy = (
-            p_stats['matched_fields'] / p_stats['expected_fields'] * 100
-        ) if p_stats['expected_fields'] > 0 else 0
+            (p_stats["matched_fields"] / p_stats["expected_fields"] * 100) if p_stats["expected_fields"] > 0 else 0
+        )
         field_logger.info(f"  {platform}:")
         field_logger.info(f"    Files: {p_stats['files']}")
         field_logger.info(f"    Expected fields: {p_stats['expected_fields']}")
@@ -318,6 +325,7 @@ def compute_field_statistics(
         field_logger.info(f"    Accuracy: {p_accuracy:.2f}%")
 
     return stats
+
 
 def compute_xlsx_statistics(
     output_dir: str,
@@ -332,7 +340,7 @@ def compute_xlsx_statistics(
         "total_load_time": 0.0,
         "total_write_time": 0.0,
         "average_time_per_row": 0.0,
-        "platform_stats": {}
+        "platform_stats": {},
     }
 
     xlsx_base_dir = os.path.join(output_dir, "xlsx")
@@ -349,7 +357,7 @@ def compute_xlsx_statistics(
     if not os.path.isfile(log_file):
         return stats
 
-    with open(log_file, encoding='utf-8') as f:
+    with open(log_file, encoding="utf-8") as f:
         lines = f.readlines()
 
     current_file = None
@@ -362,7 +370,7 @@ def compute_xlsx_statistics(
         if "Converted" in line:
             parts = line.split("Converted ")[1].split(" to ")
             # Strip trailing ':' from the log line ("Converted X to Y:")
-            current_file = parts[1].strip().rstrip(':').strip()
+            current_file = parts[1].strip().rstrip(":").strip()
             current_platform = os.path.basename(os.path.dirname(current_file))
         elif "Items: " in line:
             try:
@@ -389,12 +397,7 @@ def compute_xlsx_statistics(
                 stats["total_write_time"] += current_write_time
 
                 if current_platform not in stats["platform_stats"]:
-                    platform_data: dict[str, int | float] = {
-                        "files": 0,
-                        "rows": 0,
-                        "load_time": 0.0,
-                        "write_time": 0.0
-                    }
+                    platform_data: dict[str, int | float] = {"files": 0, "rows": 0, "load_time": 0.0, "write_time": 0.0}
                     stats["platform_stats"][current_platform] = platform_data
                 stats["platform_stats"][current_platform]["files"] += 1
                 stats["platform_stats"][current_platform]["rows"] += current_items
@@ -417,7 +420,7 @@ def compute_xlsx_statistics(
 
     field_logger.info("Per-platform XLSX statistics:")
     for platform, p_stats in stats["platform_stats"].items():
-        p_avg_time = (p_stats['load_time'] + p_stats['write_time']) / p_stats['rows'] if p_stats['rows'] > 0 else 0.0
+        p_avg_time = (p_stats["load_time"] + p_stats["write_time"]) / p_stats["rows"] if p_stats["rows"] > 0 else 0.0
         field_logger.info(f"  {platform}:")
         field_logger.info(f"    Files: {p_stats['files']}")
         field_logger.info(f"    Rows: {p_stats['rows']}")
@@ -426,6 +429,7 @@ def compute_xlsx_statistics(
         field_logger.info(f"    Average time per row: {p_avg_time:.6f} seconds")
 
     return stats
+
 
 def execute_all(
     audit_dir: str,
@@ -467,14 +471,11 @@ def execute_all(
 
         skip_names = {"portal_audits", "debug", "config", "__pycache__"}
         platforms = [
-            d for d in os.listdir(platforms_root)
-            if os.path.isdir(os.path.join(platforms_root, d)) and d not in skip_names
-            and not d.startswith(".")
+            d
+            for d in os.listdir(platforms_root)
+            if os.path.isdir(os.path.join(platforms_root, d)) and d not in skip_names and not d.startswith(".")
         ]
-        platforms_with_audits = [
-            p for p in platforms
-            if glob.glob(os.path.join(platforms_root, p, "*.audit"))
-        ]
+        platforms_with_audits = [p for p in platforms if glob.glob(os.path.join(platforms_root, p, "*.audit"))]
 
         if not platforms_with_audits:
             msg = (
@@ -514,7 +515,7 @@ def execute_all(
 
         # Compute and log statistics
         compute_field_statistics(audit_dir, config, logger, field_logger)
-        debug_dir = config.get('directories', {}).get('debug_dir')
+        debug_dir = config.get("directories", {}).get("debug_dir")
         compute_xlsx_statistics(output_dir, logger, field_logger, debug_dir)
 
         print(f"Processing complete: {processed_files} files processed, {failed_files} failures")
@@ -527,6 +528,7 @@ def execute_all(
         print(f"Execution failed: {e!s}")
         raise
 
+
 def main() -> None:
     """Main function to execute all scripts."""
     parser = argparse.ArgumentParser(
@@ -538,7 +540,7 @@ def main() -> None:
             "  2) <audit_dir>/<platform>/*.audit               (flattened per INSTRUCTIONS.txt)\n"
             "\n"
             "Always quote paths that contain spaces:\n"
-            "  python3 execute_all_scripts.py \"audit files\" \"output files\"\n"
+            '  python3 execute_all_scripts.py "audit files" "output files"\n'
         ),
     )
     parser.add_argument(
@@ -576,18 +578,18 @@ def main() -> None:
         field_logger = setup_field_accuracy_logger(debug_dir, config)
 
         # Initialize config['directories'] and config['output']
-        if 'directories' not in config:
-            config['directories'] = {}
-        if 'config_file' not in config['directories']:
-            config['directories']['config_file'] = config_path
-        if 'debug_dir' not in config['directories']:
-            config['directories']['debug_dir'] = "debug"
-        if 'output' not in config:
-            config['output'] = {}
-        if 'output_format' not in config['output']:
-            config['output']['output_format'] = ["xlsx", "html"]
-        if 'parallel_processing' not in config['output']:
-            config['output']['parallel_processing'] = True
+        if "directories" not in config:
+            config["directories"] = {}
+        if "config_file" not in config["directories"]:
+            config["directories"]["config_file"] = config_path
+        if "debug_dir" not in config["directories"]:
+            config["directories"]["debug_dir"] = "debug"
+        if "output" not in config:
+            config["output"] = {}
+        if "output_format" not in config["output"]:
+            config["output"]["output_format"] = ["xlsx", "html"]
+        if "parallel_processing" not in config["output"]:
+            config["output"]["parallel_processing"] = True
 
         logger.info(f"Python version: {sys.version}")
         logger.info(f"Working directory: {os.getcwd()}")
@@ -603,6 +605,7 @@ def main() -> None:
         logger.error(f"Execution failed: {e!s}")
         print(f"Execution failed: {e!s}")
         sys.exit(1)
+
 
 if __name__ == "__main__":
     main()

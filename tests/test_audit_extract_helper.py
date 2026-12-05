@@ -1,4 +1,5 @@
 """Tests for audit_extract_helper module."""
+
 from __future__ import annotations
 
 import json
@@ -29,7 +30,7 @@ class TestProcessFile(unittest.TestCase):
                 {"description": "Test item 1", "type": "TEST", "value": "test1"},
                 {"description": "Test item 2", "type": "TEST", "value": "test2"},
             ]
-            with open(json_path, 'w', encoding='utf-8') as f:
+            with open(json_path, "w", encoding="utf-8") as f:
                 json.dump(test_data, f)
 
             config = {
@@ -55,7 +56,7 @@ class TestProcessFile(unittest.TestCase):
             test_data = [
                 {"description": "Test item 1", "type": "TEST", "value": "test1"},
             ]
-            with open(json_path, 'w', encoding='utf-8') as f:
+            with open(json_path, "w", encoding="utf-8") as f:
                 json.dump(test_data, f)
 
             config = {
@@ -140,7 +141,7 @@ class TestWriteHtml(unittest.TestCase):
             self.assertTrue(html_path.is_file())
 
             # Check content
-            with open(html_path, encoding='utf-8') as f:
+            with open(html_path, encoding="utf-8") as f:
                 content = f.read()
             self.assertIn("<table>", content)
             self.assertIn("Item 1", content)
@@ -161,7 +162,7 @@ class TestWriteHtml(unittest.TestCase):
 
             # Check file exists and content is valid
             self.assertTrue(html_path.is_file())
-            with open(html_path, encoding='utf-8') as f:
+            with open(html_path, encoding="utf-8") as f:
                 content = f.read()
             # Control characters should be sanitized
             self.assertNotIn("\x00", content)
@@ -185,7 +186,7 @@ class TestWriteHtml(unittest.TestCase):
 
             write_html(str(html_path), fields, items, config, self.logger)
 
-            with open(html_path, encoding='utf-8') as f:
+            with open(html_path, encoding="utf-8") as f:
                 content = f.read()
             # HTML should be escaped
             self.assertIn("&lt;script&gt;", content)
@@ -203,7 +204,7 @@ class TestWriteHtml(unittest.TestCase):
 
             write_html(str(html_path), fields, items, config, self.logger)
 
-            with open(html_path, encoding='utf-8') as f:
+            with open(html_path, encoding="utf-8") as f:
                 content = f.read()
             self.assertIn('<meta charset="utf-8">', content)
             self.assertIn("Vérification café - résumé", content)
@@ -341,7 +342,7 @@ class TestWriteHtmlEdgeCases(unittest.TestCase):
 
             # Check file exists and has headers only
             self.assertTrue(html_path.is_file())
-            with open(html_path, encoding='utf-8') as f:
+            with open(html_path, encoding="utf-8") as f:
                 content = f.read()
             self.assertIn("<table>", content)
             self.assertIn("<th>description</th>", content)
@@ -362,7 +363,7 @@ class TestWriteHtmlEdgeCases(unittest.TestCase):
 
             # Check file exists and is empty (no headers)
             self.assertTrue(html_path.is_file())
-            with open(html_path, encoding='utf-8') as f:
+            with open(html_path, encoding="utf-8") as f:
                 content = f.read()
             self.assertIn("<table>", content)
             self.assertNotIn("<th>", content)  # No headers
@@ -382,7 +383,7 @@ class TestProcessFileEdgeCases(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             json_path = Path(tmp) / "empty.json"
-            with open(json_path, 'w', encoding='utf-8') as f:
+            with open(json_path, "w", encoding="utf-8") as f:
                 json.dump([], f)
 
             config = {

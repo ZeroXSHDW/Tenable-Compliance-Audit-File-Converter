@@ -1,4 +1,5 @@
 """Tests for execute_all_scripts module."""
+
 from __future__ import annotations
 
 import logging
@@ -362,7 +363,6 @@ class TestComputeXlsxStatistics(unittest.TestCase):
         from execute_all_scripts import compute_xlsx_statistics
 
         with tempfile.TemporaryDirectory() as tmp:
-
             result = compute_xlsx_statistics(tmp, self.logger, self.field_logger, tmp)
 
             self.assertIsInstance(result, dict)
