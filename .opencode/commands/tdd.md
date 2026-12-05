@@ -1,35 +1,66 @@
 ---
-description: Strict red-green-refactor TDD loop for this repo
+description: Enforce TDD workflow with 80%+ coverage
+agent: tdd-guide
+subtask: true
 ---
 
-Work on: $ARGUMENTS
+# TDD Command
 
-If no target is given, pick the smallest untested behavior in the most recently
-changed module (check `git log --oneline -5` and the existing tests) and state
-your choice before writing any code.
+Implement the following using strict test-driven development: $ARGUMENTS
 
-Follow strict Test-Driven Development, one small cycle at a time:
+## TDD Cycle (MANDATORY)
 
-1. RED — Write a single failing pytest test in `tests/` that captures the next
-   smallest behavior. Run `python3 -m pytest` and confirm the new test fails
-   for the expected reason (not an import error or typo). Show the failure.
-2. GREEN — Make the minimal production change that makes the test pass. No
-   extra features, no speculative abstractions. Re-run `python3 -m pytest`
-   until the whole suite is green.
-3. REFACTOR — Clean up the new test and production code (deduplicate, clarify
-   names, keep line length ≤ 120). Verify with `python3 -m ruff check .` and
-   `python3 -m mypy .`, then re-run the tests. Do not add behavior in this
-   step.
+```
+RED → GREEN → REFACTOR → REPEAT
+```
 
-Rules:
-- Never write production code before a failing test demands it.
-- Keep each cycle small; prefer many tiny cycles over one big change.
-- If the target is a bug, first write a test that reproduces it (the test must
-  fail), then make it pass.
-- Environment notes: the interpreter is `python3` (`python` is not on PATH);
-  tests live in `tests/` with fixtures in `tests/fixtures/`; the pipeline
-  modules are top-level scripts, not an installable package.
-- If the working tree was clean when you started, commit after each completed
-  cycle with a concise `tdd:` message naming the behavior added.
-- Finish with a short summary: cycles completed, tests added, and the final
-  pytest / ruff / mypy status.
+1. **RED**: Write a failing test FIRST
+2. **GREEN**: Write minimal code to pass the test
+3. **REFACTOR**: Improve code while keeping tests green
+4. **REPEAT**: Continue until feature complete
+
+## Your Task
+
+### Step 1: Define Interfaces (SCAFFOLD)
+- Define TypeScript interfaces for inputs/outputs
+- Create function signature with `throw new Error('Not implemented')`
+
+### Step 2: Write Failing Tests (RED)
+- Write tests that exercise the interface
+- Include happy path, edge cases, and error conditions
+- Run tests - verify they FAIL
+
+### Step 3: Implement Minimal Code (GREEN)
+- Write just enough code to make tests pass
+- No premature optimization
+- Run tests - verify they PASS
+
+### Step 4: Refactor (IMPROVE)
+- Extract constants, improve naming
+- Remove duplication
+- Run tests - verify they still PASS
+
+### Step 5: Check Coverage
+- Target: 80% minimum
+- 100% for critical business logic
+- Add more tests if needed
+
+## Coverage Requirements
+
+| Code Type | Minimum |
+|-----------|---------|
+| Standard code | 80% |
+| Financial calculations | 100% |
+| Authentication logic | 100% |
+| Security-critical code | 100% |
+
+## Test Types to Include
+
+- **Unit Tests**: Individual functions
+- **Edge Cases**: Empty, null, max values, boundaries
+- **Error Conditions**: Invalid inputs, network failures
+- **Integration Tests**: API endpoints, database operations
+
+---
+
+**MANDATORY**: Tests must be written BEFORE implementation. Never skip the RED phase.
