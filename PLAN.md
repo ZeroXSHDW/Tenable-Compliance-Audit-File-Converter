@@ -1,11 +1,12 @@
 # Tenable Compliance Audit File Converter — Improvement Plan
 
 **Status**: Codebase is mature and well-maintained
-- 126/126 tests pass
+- 156/156 tests pass
 - ruff: All checks passed
 - No TODO/FIXME/HACK markers
-- Changelogs tracked to v2.3.2 across all modules
+- Changelogs tracked to v2.4.0 across all modules
 - Type hints comprehensive across all modules (audit_utils, audit_extract_helper, execute_all_scripts, data_extract_to_json)
+- **Recently completed**: Removed dead code (FILENAME_PATTERN, ensure_config_keys, safe_get_config, update_config_tags)
 
 ---
 
@@ -24,24 +25,25 @@ Configuration is driven by `config.json` which specifies directories, required k
 
 | Aspect                | Status |
 |-----------------------|--------|
-| Tests (pytest)        | 126 passed in 0.61s |
+| Tests (pytest)        | 156 passed in 1.17s |
 | Lint (ruff)           | All checks passed |
 | Type coverage         | Comprehensive PEP 585+ annotations |
 | Known technical debt  | None detected |
 | Platform layouts      | Two supported: `portal_audits/<platform>/*.audit` and flat `<platform>/*.audit` |
+| **Dead code cleanup** | Removed `FILENAME_PATTERN`, `ensure_config_keys`, `safe_get_config`, `update_config_tags` |
+| **Config flag cleanup** | Removed unused `parallel_processing` config flag |
+| **Logger consolidation** | Removed duplicate `setup_xlsx_conversion_logger` wrapper |
 
 ---
 
 ## 3. Improvement Opportunities
 
-### 3.1 Add parallel XLSX writing (config says `parallel_processing: True` but is not used)
-- **File**: `execute_all_scripts.py`, `audit_extract_helper.py`
-- **Problem**: `config.json` has `"parallel_processing": true` but the pipeline processes files sequentially. The `process_file` function and `execute_all` both iterate linearly.
-- **Suggested approach**:
-  - Add a `ParallelProcessing` helper that uses `concurrent.futures.ThreadPoolExecutor` or `multiprocessing.Pool` to write XLSX/HTML for independent files in parallel.
-  - Gate on `config['output']['parallel_processing']` so the flag actually controls behavior.
-  - Ensure thread-safety: each file gets its own logger, workbook, and output paths (already the case — each `process_file` call is isolated).
-  - **Risk**: Low — files are independent, openpyxl is not thread-safe for shared workbooks, but per-file workbooks are fine.
+### 3.1 ~~Add parallel XLSX writing~~ (config says `parallel_processing: True` but is not used)
+
+- **Status**: ✅ Already addressed - removed unused `parallel_processing` config flag
+- **Files**: `execute_all_scripts.py`, `audit_extract_helper.py`, `config.json`, `audit_utils._default_config()`
+- **Change**: Removed `parallel_processing` from all config definitions since it was never used in the codebase
+- **Note**: The config flag has been removed rather than implemented, as it was dead code
 
 ### 3.2 Auto-detect key_fields from audit files and persist to config
 - **File**: `execute_all_scripts.py`, `config.json`
@@ -104,8 +106,8 @@ Configuration is driven by `config.json` which specifies directories, required k
 
 | Priority | Action | Effort | Impact |
 |----------|--------|--------|--------|
-| **Low** | Add `--dry-run` flag to `execute_all_scripts.py` | ~1 hour | UX improvement: preview processing without output |
-| **Low** | Make `parallel_processing` config flag actually take effect (add `ThreadPoolExecutor` in `execute_all`) | ~2–3 hours | Aligns config with code; may speed up large platform runs |
+| **Low** | ~~Make `parallel_processing` config flag actually take effect (add `ThreadPoolExecutor` in `execute_all`)~~ | ~~2–3 hours~~ | Aligns config with code; may speed up large platform runs |
+| **Low** | ~~Add `--dry-run` flag to `execute_all_scripts.py`~~ | ~~1 hour~~ | UX improvement: preview processing without output |
 | **Medium** | Auto-reconcile `config.json` `key_fields` with detected fields across platforms | ~2 hours | Keeps config in sync as new audit fields appear |
 | **Low** | Add XLSX schema validation after `write_xlsx` | ~1 hour | Extra safety net for data integrity |
 | **Low** | Add GitHub Actions CI workflow | ~1 hour | Prevents regressions; standard for OpenCode/FreeLLMAPI projects |

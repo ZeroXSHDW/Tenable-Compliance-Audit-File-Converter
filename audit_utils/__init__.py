@@ -4,7 +4,6 @@ import logging
 import os
 import re
 import sys
-from typing import Any
 
 # Gracefully handle chardet import
 try:
@@ -14,43 +13,11 @@ except ImportError:
     chardet = None  # type: ignore
     CHARDET_AVAILABLE = False
 
-__version__ = "2.3.1"
+__version__ = "2.4.0"
 __changelog__ = """
-2.0.0:
-- Initial implementation for audit file processing utilities
-- Added openpyxl support for XLSX output
-- Integrated logging and config management
-- Updated FILENAME_PATTERN to preserve version numbers (now handled natively by filename handling)
-- Added sanitization for XLSX cell values
-- Added temporary config file handling (now deprecated: config loaded directly)
-- Disabled config tag updates to protect config.json
-- Added config checksum verification
-- Enhanced sanitization logging to track field and file
-- Elevated config checksum and sanitization logs to INFO level
-2.0.1:
-- Fixed setup_logger to create log directory if it doesn't exist
-- Fixed sanitize_cell_value to properly handle XLSX control characters
-- Fixed chardet and tqdm imports to handle missing dependencies gracefully
-- Simplified cached_config to load directly instead of copying to temp file
-2.0.4:
-- Removed duplicate write_xlsx function (moved to audit_extract_helper.py)
-- Removed openpyxl import from module level (only in audit_extract_helper)
-- Added module-level logger for consistent logging
-- Changed sanitize_cell_value logging from INFO to DEBUG to reduce log noise
-- Fixed get_config_checksum, cached_config, verify_config_unchanged to use module-level logger
-2.0.5:
-- Fixed type annotation to use Tuple instead of tuple in function return type
-- Added more comprehensive tests for audit_utils functions
-2.2.0:
-- Added comprehensive type hints (List[str], Set[str], Dict[str, Any], etc.)
-- Improved module documentation and consistency
-2.3.0:
-- Simplified cached_config to load directly instead of copying to temp file
-- Removed dead FILENAME_PATTERN constant
-- Added UTF-8 BOM stripping for reliable block parsing
-- Added chardet sampling for large file detection performance
-- Fixed setup_logger to safely resolve invalid log level names
-- Fixed sanitize_cell_value to handle None values gracefully
+2.4.0:
+- Removed dead code: FILENAME_PATTERN, ensure_config_keys, safe_get_config, update_config_tags
+- Simplified module by removing unused helper functions
 2.3.1:
 - Fixed detect_encoding raising NameError (masked as empty content) when a
   file failed to decode under the detected encoding; now falls back to
@@ -58,6 +25,40 @@ __changelog__ = """
 - Restricted formula-injection guard to leading '=' (only '=' marks a
   formula in XLSX); values starting with '+', '-', or '@' are no longer
   prefixed with an apostrophe, avoiding visible data corruption
+2.3.0:
+- Simplified cached_config to load directly instead of copying to temp file
+- Removed dead FILENAME_PATTERN constant
+- Added UTF-8 BOM stripping for reliable block parsing
+- Added chardet sampling for large file detection performance
+- Fixed setup_logger to safely resolve invalid log level names
+- Fixed sanitize_cell_value to handle None values gracefully
+2.2.0:
+- Added comprehensive type hints (List[str], Set[str], Dict[str, Any], etc.)
+- Improved module documentation and consistency
+2.0.5:
+- Fixed type annotation to use Tuple instead of tuple in function return type
+- Added more comprehensive tests for audit_utils functions
+2.0.4:
+- Removed duplicate write_xlsx function (moved to audit_extract_helper.py)
+- Removed openpyxl import from module level (only in audit_extract_helper)
+- Added module-level logger for consistent logging
+- Changed sanitize_cell_value logging from INFO to DEBUG to reduce log noise
+- Fixed get_config_checksum, cached_config, verify_config_unchanged to use module-level logger
+2.0.1:
+- Fixed setup_logger to create log directory if it doesn't exist
+- Fixed sanitize_cell_value to properly handle XLSX control characters
+- Fixed chardet and tqdm imports to handle missing dependencies gracefully
+- Simplified cached_config to load directly instead of copying to temp file
+2.0.0:
+- Initial implementation for audit file processing utilities
+- Added openpyxl support for XLSX output
+- Integrated logging and config management
+- Added sanitization for XLSX cell values
+- Added temporary config file handling (now deprecated: config loaded directly)
+- Disabled config tag updates to protect config.json
+- Added config checksum verification
+- Enhanced sanitization logging to track field and file
+- Elevated config checksum and sanitization logs to INFO level
 """
 
 # Module-level logger
@@ -103,9 +104,6 @@ def make_file_logger(
     log.addHandler(handler)
     log.setLevel(resolve_log_level(level or (config or {}).get('logging', {}).get('level'), log))
     return log
-
-FILENAME_PATTERN = re.compile(r'[^a-zA-Z0-9_.-]+')
-
 
 def setup_logger(name: str, log_file: str, config: dict) -> logging.Logger:
     """Set up a logger with file and console output."""
@@ -204,41 +202,6 @@ def _default_config() -> dict:
     }
 
 
-def ensure_config_keys(config: dict, key_groups: dict[str, list[str]]) -> dict:
-    """Ensure config has required keys across groups, initializing missing ones.
-
-    Args:
-        config: The config dict to update
-        key_groups: Dict mapping group names to lists of required keys.
-                   Example: {"directories": ["audit_dir", "output_dir"], "output": ["output_format"]}
-
-    Returns:
-        Updated config with all keys ensured
-    """
-    for group, keys in key_groups.items():
-        if group not in config:
-            config[group] = {}
-        for key in keys:
-            if key not in config[group]:
-                config[group][key] = _default_config().get(group, {}).get(key, "")
-    return config
-
-
-def safe_get_config(config: dict, *keys: str, default: str = "") -> Any:
-    """Safely navigate nested config keys with defaults.
-
-    Usage: safe_get_config(config, "directories", "debug_dir")
-    Returns the value or default if any key is missing.
-    """
-    current = config
-    for key in keys:
-        if isinstance(current, dict) and key in current:
-            current = current[key]
-        else:
-            return default
-    return current
-
-
 def get_config_checksum(config_path: str) -> str:
     """Calculate SHA256 checksum of config file."""
     try:
@@ -323,11 +286,6 @@ def validate_json_file(json_file: str, logger: logging.Logger) -> bool:
     except (OSError, json.JSONDecodeError) as e:
         logger.error(f"JSON validation failed for {json_file}: {e!s}")
         return False
-
-
-def update_config_tags(tags: set[str], config: dict, logger: logging.Logger) -> None:
-    """Disabled: No updates to config to protect original config.json."""
-    logger.debug(f"Config tag updates disabled to protect config.json. Ignored tags: {tags}")
 
 
 def sanitize_cell_value(value: str, field: str, file_path: str) -> str:

@@ -22,8 +22,23 @@ except ImportError:
     get_column_letter = None  # type: ignore
     OPENPYXL_AVAILABLE = False
 
-__version__ = "2.3.2"
+__version__ = "2.4.0"
 __changelog__ = """
+2.4.0:
+- Removed duplicate setup_xlsx_conversion_logger function (uses make_file_logger directly)
+- Removed unused parallel_processing from test config
+2.3.2:
+- Refactored setup_xlsx_conversion_logger to use the centralized
+  audit_utils.make_file_logger helper (removes duplicated handler code)
+- Removed no-op 'html' branch in ensure_dependencies (HTML is built-in)
+2.3.1:
+- Fixed process_file ignoring the configured output_format: XLSX is now only
+  written when 'xlsx' is requested (HTML-only configs no longer emit XLSX)
+- Added <meta charset="utf-8"> to HTML output so non-ASCII cell values render correctly
+- Fixed filename derivation to use os.path.splitext + prefix strip (no str.replace)
+2.3.0:
+- Modernized type annotations to PEP 585 builtin generics
+- Fixed formula-injection prevention: values starting with '=' are stored as inline strings
 2.0.0:
 - Initial implementation for converting JSON to XLSX
 - Integrated with audit_utils for XLSX writing and dependency checks
@@ -61,24 +76,7 @@ __changelog__ = """
 - Added validation and warnings for empty fields/items in XLSX/HTML generation
 - Improved error handling and logging
 - Added tests for edge cases (empty items, empty fields, empty JSON)
-2.3.0:
-- Modernized type annotations to PEP 585 builtin generics
-- Fixed formula-injection prevention: values starting with '=' are stored as inline strings
-2.3.1:
-- Fixed process_file ignoring the configured output_format: XLSX is now only
-  written when 'xlsx' is requested (HTML-only configs no longer emit XLSX)
-- Added <meta charset="utf-8"> to HTML output so non-ASCII cell values render correctly
-- Fixed filename derivation to use os.path.splitext + prefix strip (no str.replace)
-2.3.2:
-- Refactored setup_xlsx_conversion_logger to use the centralized
-  audit_utils.make_file_logger helper (removes duplicated handler code)
-- Removed no-op 'html' branch in ensure_dependencies (HTML is built-in)
 """
-
-def setup_xlsx_conversion_logger(debug_dir: str, config: dict | None = None) -> logging.Logger:
-    """Set up logger for XLSX conversions (file-only, fresh handlers)."""
-    log_file = os.path.join(debug_dir, "xlsx_conversion_log.txt")
-    return make_file_logger("xlsx_conversion", log_file, config or {})
 
 def ensure_dependencies(logger: logging.Logger, output_formats: list[str]) -> None:
     """Ensure required dependencies are installed."""
@@ -211,7 +209,7 @@ def process_file(json_file: str, output_dir: str, config: dict[str, Any], logger
     os.makedirs(debug_dir, exist_ok=True)
 
     # Initialize XLSX conversion logger early
-    xlsx_logger = setup_xlsx_conversion_logger(debug_dir, config)
+    xlsx_logger = make_file_logger("xlsx_conversion", os.path.join(debug_dir, "xlsx_conversion_log.txt"), config)
 
     try:
         # Validate input
@@ -289,7 +287,7 @@ def process_file(json_file: str, output_dir: str, config: dict[str, Any], logger
         raise
 
 def main() -> None:
-    """Main function for testing audit_extract_helper."""
+    """Main function to test the audit_extract_helper module."""
     parser = argparse.ArgumentParser(description="Process JSON files to XLSX and HTML.")
     parser.add_argument("json_file", help="Input JSON file")
     parser.add_argument("output_dir", help="Output directory for XLSX and HTML")
@@ -298,7 +296,7 @@ def main() -> None:
     config: dict[str, Any] = {
         "directories": {"debug_dir": "debug"},
         "fields": ["description", "type", "cmd", "value"],
-        "output": {"output_format": ["xlsx", "html"], "parallel_processing": True},
+        "output": {"output_format": ["xlsx", "html"]},
         "logging": {
             "level": "INFO",
             "format": "%(asctime)s - %(levelname)s - %(message)s"
