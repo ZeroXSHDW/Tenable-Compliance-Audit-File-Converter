@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -253,11 +252,11 @@ class TestSecurityScannerReportGeneration(unittest.TestCase):
         self.scanner.run_all_scans()
 
         report_path = self.test_dir / "security_report.json"
-        generated_path = self.scanner.generate_report(output_path=report_path)
+        self.scanner.generate_report(output_path=report_path)
 
         self.assertTrue(report_path.exists(), "Report file should exist")
 
-        with open(report_path, "r", encoding="utf-8") as f:
+        with open(report_path, encoding="utf-8") as f:
             data = json.load(f)
 
         self.assertIn("findings", data)
@@ -272,7 +271,7 @@ class TestSecurityScannerReportGeneration(unittest.TestCase):
         report_path = self.test_dir / "security_report.json"
         self.scanner.generate_report(output_path=report_path)
 
-        with open(report_path, "r", encoding="utf-8") as f:
+        with open(report_path, encoding="utf-8") as f:
             data = json.load(f)
 
         # Check structure
