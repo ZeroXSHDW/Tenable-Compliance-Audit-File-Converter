@@ -566,8 +566,9 @@ class TestValidateXlsxSchemaColumnWidths(unittest.TestCase):
 
     def test_validate_xlsx_schema_column_width_warning(self) -> None:
         """Test that validate_xlsx_schema logs warning for column width outside range."""
-        from audit_extract_helper import validate_xlsx_schema, write_xlsx
         import io
+
+        from audit_extract_helper import validate_xlsx_schema, write_xlsx
 
         with tempfile.TemporaryDirectory() as tmp:
             xlsx_path = Path(tmp) / "test.xlsx"
