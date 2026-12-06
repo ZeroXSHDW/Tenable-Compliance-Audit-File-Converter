@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import json
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import MagicMock, patch
 
 from security_scanner import SecurityScanner
 
@@ -476,6 +478,224 @@ subprocess.call(cmd, shell=True, shell=True)
         except SystemExit as e:
             # SystemExit(0) is expected for no findings
             self.assertEqual(e.code, 0)
+
+
+class TestSecurityScannerErrorHandling(unittest.TestCase):
+    """Tests for error handling paths in security scanner."""
+
+    def setUp(self):
+        """Set up test fixtures."""
+        self.test_dir = Path(tempfile.mkdtemp())
+        self.scanner = SecurityScanner(project_root=self.test_dir)
+
+    def tearDown(self):
+        """Clean up test fixtures."""
+        import shutil
+
+        shutil.rmtree(self.test_dir, ignore_errors=True)
+
+    def test_scan_secrets_error_handling(self):
+        """Test scan_secrets handles file read errors."""
+        # Create a file that will cause an error when reading
+        test_file = self.test_dir / "test.py"
+        test_file.write_text('api_key = "sk-1234567890abcdef1234567890abcdef"')
+
+        # Patch open to raise an exception
+        with patch("builtins.open", side_effect=PermissionError("Permission denied")):
+            findings = self.scanner.scan_secrets()
+            self.assertIsInstance(findings, list)
+
+    def test_scan_code_for_vulnerabilities_error_handling(self):
+        """Test scan_code_for_vulnerabilities handles errors."""
+        test_file = self.test_dir / "test.py"
+        test_file.write_text("eval('1 + 1')")
+
+        # Patch open to raise an exception
+        with patch("builtins.open", side_effect=PermissionError("Permission denied")):
+            findings = self.scanner.scan_code_for_vulnerabilities()
+            self.assertIsInstance(findings, list)
+
+    def test_check_dependencies_with_safety_success(self):
+        """Test check_dependencies when safety returns results."""
+        # Create a mock subprocess result
+        mock_result = MagicMock()
+        mock_result.returncode = 0
+        mock_result.stdout = json.dumps([
+            {
+                "package_name": "requests",
+                "installed_version": "2.25.0",
+                "vulnerability_id": "CVE-2021-12345",
+                "severity": "HIGH",
+                "description": "Test vulnerability"
+            }
+        ])
+
+        with patch("subprocess.run", return_value=mock_result):
+            findings = self.scanner.check_dependencies()
+            self.assertIsInstance(findings, list)
+            if findings:
+                self.assertEqual(findings[0]["package"], "requests")
+
+    def test_check_dependencies_safety_timeout(self):
+        """Test check_dependencies handles timeout."""
+        with patch("subprocess.run", side_effect=subprocess.TimeoutExpired("safety", 60)):
+            findings = self.scanner.check_dependencies()
+            self.assertIsInstance(findings, list)
+
+    def test_check_dependencies_safety_error(self):
+        """Test check_dependencies handles general error."""
+        with patch("subprocess.run", side_effect=Exception("Unexpected error")):
+            findings = self.scanner.check_dependencies()
+            self.assertIsInstance(findings, list)
+
+    def test_check_hardcoded_secrets_error_handling(self):
+        """Test check_hardcoded_secrets handles errors."""
+        config_file = self.test_dir / "config.json"
+        config_file.write_text(json.dumps({"api_key": "sk-test-key-12345"}))
+
+        # Patch open to raise an exception
+        with patch("builtins.open", side_effect=PermissionError("Permission denied")):
+            findings = self.scanner.check_hardcoded_secrets()
+            self.assertIsInstance(findings, list)
+
+    def test_verify_no_secrets_in_git_with_git(self):
+        """Test verify_no_secrets_in_git when git is available."""
+        # Mock git commands to return success
+        with patch("subprocess.run") as mock_run:
+            mock_run.return_value.returncode = 0
+            mock_run.return_value.stdout = "api_key = 'sk-1234567890abcdef1234567890abcdef'"
+            mock_run.return_value.stderr = ""
+
+            findings = self.scanner.verify_no_secrets_in_git()
+            self.assertIsInstance(findings, list)
+
+    def test_verify_no_secrets_in_git_error(self):
+        """Test verify_no_secrets_in_git handles git errors."""
+        with patch("subprocess.run", side_effect=Exception("Git error")):
+            findings = self.scanner.verify_no_secrets_in_git()
+            self.assertIsInstance(findings, list)
+
+    def test_run_all_scans_with_dependency_issues(self):
+        """Test run_all_scans with dependency issues found."""
+        test_file = self.test_dir / "risky.py"
+        test_file.write_text("eval('1 + 1')")
+
+        config_file = self.test_dir / "config.json"
+        config_file.write_text(json.dumps({"api_key": "sk-test-key-12345"}))
+
+        # Mock check_dependencies to return findings
+        with patch.object(self.scanner, "check_dependencies", return_value=[
+            {"package": "test", "version": "1.0", "vulnerability": "CVE-123", "severity": "HIGH", "description": "Test"}
+        ]):
+            results = self.scanner.run_all_scans()
+            self.assertIn("scan_time", results)
+            self.assertIn("findings", results)
+            self.assertIn("summary", results)
+
+    def test_print_summary_with_findings(self):
+        """Test print_summary with findings exits with code 1."""
+        test_file = self.test_dir / "risky.py"
+        test_file.write_text("eval('1 + 1')")
+
+        self.scanner.run_all_scans()
+
+        # Should raise SystemExit with code 1
+        with self.assertRaises(SystemExit) as cm:
+            self.scanner.print_summary()
+        self.assertEqual(cm.exception.code, 1)
+
+    def test_main_function(self):
+        """Test main function runs without error."""
+        with patch("sys.argv", ["security_scanner.py", "--json-only"]):
+            with patch.object(SecurityScanner, "run_all_scans"):
+                with patch.object(SecurityScanner, "generate_report") as mock_gen:
+                    mock_gen.return_value = "/tmp/report.json"
+                    from security_scanner import main
+                    try:
+                        main()
+                    except SystemExit:
+                        pass
+
+    def test_check_dependencies_file_not_found(self):
+        """Test check_dependencies handles FileNotFoundError."""
+        with patch("subprocess.run", side_effect=FileNotFoundError("safety not found")):
+            findings = self.scanner.check_dependencies()
+            self.assertIsInstance(findings, list)
+
+    def test_check_dependencies_json_decode_error(self):
+        """Test check_dependencies handles JSONDecodeError."""
+        # Create a mock subprocess result with invalid JSON
+        mock_result = MagicMock()
+        mock_result.returncode = 0
+        mock_result.stdout = "not valid json"
+
+        with patch("subprocess.run", return_value=mock_result):
+            findings = self.scanner.check_dependencies()
+            self.assertEqual(findings, [])  # Should return empty list on JSON error
+
+    def test_print_summary_with_secrets(self):
+        """Test print_summary prints secrets findings."""
+        self.scanner.results["findings"]["secrets"] = [
+            {"file": "test.py", "line": 10, "pattern": "API Key"}
+        ]
+        self.scanner.results["summary"]["total_secrets"] = 1
+
+        # Should raise SystemExit with code 1 due to findings
+        with self.assertRaises(SystemExit) as cm:
+            self.scanner.print_summary()
+        self.assertEqual(cm.exception.code, 1)
+
+    def test_print_summary_with_vulnerabilities(self):
+        """Test print_summary prints vulnerability findings."""
+        self.scanner.results["findings"]["vulnerabilities"] = [
+            {"file": "test.py", "line": 10, "issue": "eval() usage", "severity": "HIGH"}
+        ]
+        self.scanner.results["summary"]["total_vulnerabilities"] = 1
+
+        with self.assertRaises(SystemExit) as cm:
+            self.scanner.print_summary()
+        self.assertEqual(cm.exception.code, 1)
+
+    def test_print_summary_with_dependency_issues(self):
+        """Test print_summary prints dependency issues findings."""
+        self.scanner.results["findings"]["dependency_issues"] = [
+            {"file": "config.json", "issue": "API key in config"}
+        ]
+        self.scanner.results["summary"]["total_dependency_issues"] = 1
+        # Set secrets and vulnerabilities to 0 so they don't print
+        self.scanner.results["findings"]["secrets"] = []
+        self.scanner.results["findings"]["vulnerabilities"] = []
+
+        with self.assertRaises(SystemExit) as cm:
+            self.scanner.print_summary()
+        self.assertEqual(cm.exception.code, 1)
+
+    def test_main_with_json_only(self):
+        """Test main with --json-only flag."""
+        with patch("sys.argv", ["security_scanner.py", "--json-only"]):
+            with patch.object(SecurityScanner, "__init__", return_value=None):
+                with patch.object(SecurityScanner, "run_all_scans"):
+                    with patch.object(SecurityScanner, "generate_report") as mock_gen:
+                        mock_gen.return_value = "/tmp/report.json"
+                        from security_scanner import main
+                        try:
+                            main()
+                        except SystemExit:
+                            pass
+
+    def test_main_without_json_only(self):
+        """Test main without --json-only flag (calls print_summary)."""
+        with patch("sys.argv", ["security_scanner.py"]):
+            with patch.object(SecurityScanner, "__init__", return_value=None):
+                with patch.object(SecurityScanner, "run_all_scans"):
+                    with patch.object(SecurityScanner, "print_summary"):
+                        with patch.object(SecurityScanner, "generate_report") as mock_gen:
+                            mock_gen.return_value = "/tmp/report.json"
+                            from security_scanner import main
+                            try:
+                                main()
+                            except SystemExit:
+                                pass
 
 
 if __name__ == "__main__":

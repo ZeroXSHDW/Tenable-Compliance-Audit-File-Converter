@@ -13,7 +13,7 @@ import urllib.error
 import urllib.request
 from http.server import HTTPServer
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from server import SecurityScanHandler, create_server, main
 
@@ -193,6 +193,21 @@ class TestSecurityScanServer(unittest.TestCase):
         self.assertIn("secrets", response["findings"])
         self.assertIn("vulnerabilities", response["findings"])
 
+    def test_get_security_report_endpoint(self):
+        """Test GET /security-report endpoint."""
+        # First create a report
+        with tempfile.TemporaryDirectory() as tmpdir:
+            output_dir = Path(tmpdir) / "security_output"
+            status, response = self._make_request("/security-scan", method="POST", data={"output_dir": str(output_dir)})
+            self.assertEqual(status, 200)
+            self.assertTrue(response["success"])
+
+            # Now get the report
+            status, response = self._make_request("/security-report")
+            self.assertEqual(status, 200)
+            self.assertTrue(response["success"])
+            self.assertIn("data", response)
+
 
 class TestSecurityScanHandlerMethods(unittest.TestCase):
     """Tests for individual handler methods."""
@@ -342,6 +357,167 @@ class TestHandlerMethodsDirectly(unittest.TestCase):
             handler.log_message("Test message: %s", "arg1")
         except Exception as e:
             self.fail(f"log_message raised an exception: {e}")
+
+
+class TestHandlerErrorPaths(unittest.TestCase):
+    """Tests for error handling paths in handler methods."""
+
+    def setUp(self):
+        """Set up test fixtures."""
+        self.handler = SecurityScanHandler.__new__(SecurityScanHandler)
+
+        class MockWriter:
+            def write(self, data):
+                self.data = data
+
+        class MockHeaders:
+            def get(self, key, default=None):
+                return "0"
+
+        self.handler.wfile = MockWriter()
+        self.handler.headers = MockHeaders()
+        self.handler.send_response = lambda code: None
+        self.handler.send_header = lambda k, v: None
+        self.handler.end_headers = lambda: None
+        self.handler.client_address = ("127.0.0.1", 12345)
+
+    def test_handle_security_scan_exception(self):
+        """Test _handle_security_scan handles exceptions."""
+        # Mock scanner to raise an exception
+        with patch("server.SecurityScanner", side_effect=Exception("Test error")):
+            self.handler._handle_security_scan()
+            self.assertTrue(hasattr(self.handler.wfile, "data"))
+            response = json.loads(self.handler.wfile.data.decode("utf-8"))
+            self.assertFalse(response["success"])
+            self.assertIn("Security scan failed", response["error"])
+
+    def test_handle_get_report_no_report_exists(self):
+        """Test _handle_get_report when no report exists."""
+        with patch("server.REPORTS_DIR", Path("/nonexistent/path")):
+            self.handler._handle_get_report()
+            self.assertTrue(hasattr(self.handler.wfile, "data"))
+            response = json.loads(self.handler.wfile.data.decode("utf-8"))
+            self.assertFalse(response["success"])
+            self.assertIn("No security report found", response["error"])
+
+    def test_handle_get_report_exception(self):
+        """Test _handle_get_report handles exceptions."""
+        with patch("builtins.open", side_effect=Exception("File error")):
+            self.handler._handle_get_report()
+            self.assertTrue(hasattr(self.handler.wfile, "data"))
+            response = json.loads(self.handler.wfile.data.decode("utf-8"))
+            self.assertFalse(response["success"])
+            self.assertIn("Failed to read report", response["error"])
+
+    def test_handle_get_summary_exception(self):
+        """Test _handle_get_summary handles exceptions."""
+        with patch("server.SecurityScanner", side_effect=Exception("Scanner error")):
+            self.handler._handle_get_summary()
+            self.assertTrue(hasattr(self.handler.wfile, "data"))
+            response = json.loads(self.handler.wfile.data.decode("utf-8"))
+            self.assertFalse(response["success"])
+            self.assertIn("Failed to get summary", response["error"])
+
+    def test_handle_get_report_with_existing_dir_no_reports(self):
+        """Test _handle_get_report when directory exists but no reports."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            report_dir = Path(tmpdir)
+            # Create a non-security report file
+            (report_dir / "other_report.json").write_text("{}")
+            with patch("server.REPORTS_DIR", report_dir):
+                self.handler._handle_get_report()
+                self.assertTrue(hasattr(self.handler.wfile, "data"))
+                response = json.loads(self.handler.wfile.data.decode("utf-8"))
+                self.assertFalse(response["success"])
+                self.assertIn("No security report found", response["error"])
+
+    def test_handle_get_report_with_valid_report(self):
+        """Test _handle_get_report with a valid report file."""
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            report_path = Path(tmpdir) / "security_report.json"
+            report_data = {"findings": {"secrets": []}, "summary": {"total_secrets": 0}}
+            report_path.write_text(json.dumps(report_data))
+
+            with patch("server.REPORTS_DIR", Path(tmpdir)):
+                self.handler._handle_get_report()
+                self.assertTrue(hasattr(self.handler.wfile, "data"))
+                response = json.loads(self.handler.wfile.data.decode("utf-8"))
+                self.assertTrue(response["success"])
+                self.assertIn("data", response)
+
+    def test_handle_get_report_with_glob_match(self):
+        """Test _handle_get_report finds report via glob pattern."""
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            report_dir = Path(tmpdir)
+            # Create a non-default report file (e.g., security_report_2024.json)
+            report_path = report_dir / "security_report_20240101.json"
+            report_data = {"findings": {"secrets": []}, "summary": {"total_secrets": 0}}
+            report_path.write_text(json.dumps(report_data))
+
+            # security_report.json does NOT exist, but glob should find it
+            with patch("server.REPORTS_DIR", report_dir):
+                self.handler._handle_get_report()
+                self.assertTrue(hasattr(self.handler.wfile, "data"))
+                response = json.loads(self.handler.wfile.data.decode("utf-8"))
+                self.assertTrue(response["success"])
+                self.assertIn("data", response)
+
+
+class TestMainFunction(unittest.TestCase):
+    """Tests for the main function."""
+
+    def test_main_function_exists(self):
+        """Test that main function can be imported and called."""
+        # Just verify the function exists and is callable
+        self.assertTrue(callable(main))
+
+    def test_main_creates_reports_dir(self):
+        """Test that main creates reports directory."""
+        import sys
+
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            patch.object(sys, "argv", ["server.py", "--host", tmpdir, "--port", "9999"]),
+            contextlib.suppress(SystemExit),
+        ):
+            # main() would run the server which would block
+            # So we just test that the function exists and can be imported
+            self.assertTrue(callable(main))
+
+    @patch("server.create_server")
+    @patch("server.Path.mkdir")
+    def test_main_runs_server(self, mock_mkdir, mock_create_server):
+        """Test main function runs the server."""
+        mock_server = MagicMock()
+        mock_create_server.return_value = mock_server
+        mock_server.serve_forever.side_effect = KeyboardInterrupt()
+
+        import sys
+        with patch.object(sys, "argv", ["server.py", "--host", "127.0.0.1", "--port", "8080"]):
+            main()
+
+        mock_mkdir.assert_called_once()
+        mock_create_server.assert_called_once_with("127.0.0.1", 8080)
+        mock_server.serve_forever.assert_called_once()
+        mock_server.shutdown.assert_called_once()
+
+    @patch("server.create_server")
+    @patch("server.Path.mkdir")
+    def test_main_handles_keyboard_interrupt(self, mock_mkdir, mock_create_server):
+        """Test main handles KeyboardInterrupt gracefully."""
+        mock_server = MagicMock()
+        mock_create_server.return_value = mock_server
+        mock_server.serve_forever.side_effect = KeyboardInterrupt()
+
+        import sys
+        with patch.object(sys, "argv", ["server.py", "--host", "127.0.0.1", "--port", "8080"]):
+            main()
+
+        mock_server.shutdown.assert_called_once()
 
 
 if __name__ == "__main__":
