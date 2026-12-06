@@ -467,26 +467,6 @@ class TestHandlerErrorPaths(unittest.TestCase):
                 self.assertIn("data", response)
 
 
-class TestMainFunction(unittest.TestCase):
-    """Tests for the main function."""
-
-    def test_main_function_exists(self):
-        """Test that main function can be imported and called."""
-        # Just verify the function exists and is callable
-        self.assertTrue(callable(main))
-
-    def test_main_creates_reports_dir(self):
-        """Test that main creates reports directory."""
-        import sys
-
-        with (
-            tempfile.TemporaryDirectory() as tmpdir,
-            patch.object(sys, "argv", ["server.py", "--host", tmpdir, "--port", "9999"]),
-            contextlib.suppress(SystemExit),
-        ):
-            # main() would run the server which would block
-            # So we just test that the function exists and can be imported
-            self.assertTrue(callable(main))
 
     @patch("server.create_server")
     @patch("server.Path.mkdir")

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import subprocess
 import tempfile
@@ -606,15 +607,13 @@ class TestSecurityScannerErrorHandling(unittest.TestCase):
 
     def test_main_function(self):
         """Test main function runs without error."""
-        with patch("sys.argv", ["security_scanner.py", "--json-only"]):
-            with patch.object(SecurityScanner, "run_all_scans"):
-                with patch.object(SecurityScanner, "generate_report") as mock_gen:
-                    mock_gen.return_value = "/tmp/report.json"
-                    from security_scanner import main
-                    try:
-                        main()
-                    except SystemExit:
-                        pass
+        with patch("sys.argv", ["security_scanner.py", "--json-only"]), \
+             patch.object(SecurityScanner, "run_all_scans"), \
+             patch.object(SecurityScanner, "generate_report") as mock_gen:
+            mock_gen.return_value = "/tmp/report.json"
+            from security_scanner import main
+            with contextlib.suppress(SystemExit):
+                main()
 
     def test_check_dependencies_file_not_found(self):
         """Test check_dependencies handles FileNotFoundError."""
@@ -672,30 +671,26 @@ class TestSecurityScannerErrorHandling(unittest.TestCase):
 
     def test_main_with_json_only(self):
         """Test main with --json-only flag."""
-        with patch("sys.argv", ["security_scanner.py", "--json-only"]):
-            with patch.object(SecurityScanner, "__init__", return_value=None):
-                with patch.object(SecurityScanner, "run_all_scans"):
-                    with patch.object(SecurityScanner, "generate_report") as mock_gen:
-                        mock_gen.return_value = "/tmp/report.json"
-                        from security_scanner import main
-                        try:
-                            main()
-                        except SystemExit:
-                            pass
+        with patch("sys.argv", ["security_scanner.py", "--json-only"]), \
+             patch.object(SecurityScanner, "__init__", return_value=None), \
+             patch.object(SecurityScanner, "run_all_scans"), \
+             patch.object(SecurityScanner, "generate_report") as mock_gen:
+            mock_gen.return_value = "/tmp/report.json"
+            from security_scanner import main
+            with contextlib.suppress(SystemExit):
+                main()
 
     def test_main_without_json_only(self):
         """Test main without --json-only flag (calls print_summary)."""
-        with patch("sys.argv", ["security_scanner.py"]):
-            with patch.object(SecurityScanner, "__init__", return_value=None):
-                with patch.object(SecurityScanner, "run_all_scans"):
-                    with patch.object(SecurityScanner, "print_summary"):
-                        with patch.object(SecurityScanner, "generate_report") as mock_gen:
-                            mock_gen.return_value = "/tmp/report.json"
-                            from security_scanner import main
-                            try:
-                                main()
-                            except SystemExit:
-                                pass
+        with patch("sys.argv", ["security_scanner.py"]), \
+             patch.object(SecurityScanner, "__init__", return_value=None), \
+             patch.object(SecurityScanner, "run_all_scans"), \
+             patch.object(SecurityScanner, "print_summary"), \
+             patch.object(SecurityScanner, "generate_report") as mock_gen:
+            mock_gen.return_value = "/tmp/report.json"
+            from security_scanner import main
+            with contextlib.suppress(SystemExit):
+                main()
 
 
 if __name__ == "__main__":
