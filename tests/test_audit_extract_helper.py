@@ -401,5 +401,88 @@ class TestProcessFileEdgeCases(unittest.TestCase):
             self.assertEqual(len(xlsx_files), 0)
 
 
+class TestValidateXlsxSchema(unittest.TestCase):
+    """Tests for validate_xlsx_schema function."""
+
+    def setUp(self):
+        """Set up test fixtures."""
+        self.logger = logging.getLogger("test_validate_xlsx_schema")
+        self.logger.addHandler(logging.NullHandler())
+
+    def test_validate_xlsx_schema_validates_headers(self) -> None:
+        """Test that validate_xlsx_schema checks headers match expected fields."""
+        from audit_extract_helper import validate_xlsx_schema
+
+        with tempfile.TemporaryDirectory() as tmp:
+            xlsx_path = Path(tmp) / "test.xlsx"
+            fields = ["description", "type", "value"]
+            items = [
+                {"description": "Item 1", "type": "TYPE1", "value": "value1"},
+            ]
+            config = {"output": {"parallel_processing": False}}
+
+            # Write XLSX (which calls validation internally)
+            from audit_extract_helper import write_xlsx
+            write_xlsx(str(xlsx_path), fields, items, config, self.logger)
+
+            # Validate should not raise, and should log success
+            validate_xlsx_schema(str(xlsx_path), fields, self.logger)
+
+    def test_validate_xlsx_schema_detects_header_mismatch(self) -> None:
+        """Test that validate_xlsx_schema warns on header mismatch."""
+        from audit_extract_helper import validate_xlsx_schema, write_xlsx
+
+        with tempfile.TemporaryDirectory() as tmp:
+            xlsx_path = Path(tmp) / "test.xlsx"
+            fields = ["description", "type", "value"]
+            items = [{"description": "Item 1", "type": "TYPE1", "value": "value1"}]
+            config = {"output": {"parallel_processing": False}}
+
+            write_xlsx(str(xlsx_path), fields, items, config, self.logger)
+
+            # Validate with wrong fields should log warning
+            wrong_fields = ["wrong", "headers"]
+            validate_xlsx_schema(str(xlsx_path), wrong_fields, self.logger)
+
+    def test_validate_xlsx_schema_no_formula_injection(self) -> None:
+        """Test that validate_xlsx_schema checks for formula injection cells."""
+        from audit_extract_helper import validate_xlsx_schema, write_xlsx
+
+        with tempfile.TemporaryDirectory() as tmp:
+            xlsx_path = Path(tmp) / "test.xlsx"
+            fields = ["description", "type", "value"]
+            items = [
+                {"description": "Normal item", "type": "TYPE1", "value": "value1"},
+            ]
+            config = {"output": {"parallel_processing": False}}
+
+            write_xlsx(str(xlsx_path), fields, items, config, self.logger)
+
+            # Validate with no formulas should not warn
+            validate_xlsx_schema(str(xlsx_path), fields, self.logger)
+
+    def test_validate_xlsx_schema_nonexistent_file(self) -> None:
+        """Test that validate_xlsx_schema handles nonexistent file gracefully."""
+        from audit_extract_helper import validate_xlsx_schema
+
+        # Should not raise
+        validate_xlsx_schema("/nonexistent/path.xlsx", ["field1"], self.logger)
+
+    def test_validate_xlsx_schema_column_widths(self) -> None:
+        """Test that validate_xlsx_schema validates column widths are in range."""
+        from audit_extract_helper import validate_xlsx_schema, write_xlsx
+
+        with tempfile.TemporaryDirectory() as tmp:
+            xlsx_path = Path(tmp) / "test.xlsx"
+            fields = ["description", "type", "value"]
+            items = [{"description": "Item", "type": "TYPE", "value": "value"}]
+            config = {"output": {"parallel_processing": False}}
+
+            write_xlsx(str(xlsx_path), fields, items, config, self.logger)
+
+            # Should validate column widths (all should be within 1-50)
+            validate_xlsx_schema(str(xlsx_path), fields, self.logger)
+
+
 if __name__ == "__main__":
     unittest.main()

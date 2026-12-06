@@ -153,9 +153,90 @@ def write_xlsx(
         # Save workbook
         wb.save(xlsx_file)
         logger.info(f"Generated XLSX file: {xlsx_file} with enhanced formatting")
+
+        # Validate XLSX schema post-generation
+        validate_xlsx_schema(xlsx_file, fields, logger)
+
     except Exception as e:
         logger.error(f"Failed to write XLSX file {xlsx_file}: {e!s}")
         raise
+
+
+def validate_xlsx_schema(
+    xlsx_file: str,
+    expected_fields: list[str],
+    logger: logging.Logger,
+) -> None:
+    """Validate that the generated XLSX file conforms to expected schema.
+
+    Verifies:
+    - Headers match expected_fields exactly
+    - No formula injection cells (values starting with '=')
+    - Column widths are within valid range (1-50)
+
+    Args:
+        xlsx_file: Path to the XLSX file to validate.
+        expected_fields: List of expected field names for headers.
+        logger: Logger instance for debug output.
+    """
+    if not os.path.isfile(xlsx_file):
+        logger.debug(f"XLSX file not found for validation: {xlsx_file}")
+        return
+
+    if not OPENPYXL_AVAILABLE:
+        logger.debug("openpyxl not available, skipping XLSX validation")
+        return
+
+    try:
+        wb = openpyxl.load_workbook(xlsx_file)
+        ws = wb.active
+        if ws is None:
+            logger.debug(f"No active sheet in XLSX file: {xlsx_file}")
+            return
+
+        # Validate headers
+        actual_headers = [cell.value for cell in ws[1] if cell.value is not None]
+        if actual_headers != expected_fields:
+            logger.warning(
+                f"XLSX header mismatch in {xlsx_file}: expected {expected_fields}, got {actual_headers}"
+            )
+        else:
+            logger.debug(f"XLSX headers validated for {xlsx_file}")
+
+        # Check for formula injection (cells starting with '=')
+        formula_cells = 0
+        for row in ws.iter_rows(min_row=2, max_col=len(expected_fields), values_only=False):
+            for cell in row:
+                if cell is not None and isinstance(cell.value, str) and cell.value.startswith("="):
+                    formula_cells += 1
+                    logger.warning(
+                        f"Potential formula injection detected in {xlsx_file}: "
+                        f"cell {cell.coordinate} starts with '='"
+                    )
+
+        if formula_cells == 0:
+            logger.debug(f"No formula injection cells in {xlsx_file}")
+
+        # Validate column widths
+        column_width_issues = 0
+        for col_idx in range(1, len(expected_fields) + 1):
+            col_letter = get_column_letter(col_idx)
+            dim = ws.column_dimensions.get(col_letter)
+            if dim is not None and dim.width is not None:
+                width = dim.width
+                if not (1 <= width <= 50):
+                    column_width_issues += 1
+                    logger.debug(
+                        f"Column {col_letter} width {width} outside valid range (1-50) in {xlsx_file}"
+                    )
+
+        if column_width_issues == 0:
+            logger.debug(f"All column widths valid for {xlsx_file}")
+
+        logger.debug(f"XLSX validation complete for {xlsx_file}")
+
+    except Exception as e:
+        logger.debug(f"XLSX validation failed for {xlsx_file}: {e!s}")
 
 
 def write_html(
