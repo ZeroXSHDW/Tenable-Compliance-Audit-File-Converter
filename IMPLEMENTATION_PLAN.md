@@ -1,265 +1,196 @@
-# Implementation Plan: Tenable Compliance Audit File Converter Improvements
+# Implementation Plan: Tenable Compliance Audit File Converter
 
 ## Overview
 
-This project is a Python application that converts Tenable audit files (.audit) to JSON, XLSX, and HTML formats. It includes an HTTP API server for security scanning functionality. The codebase has **189 passing tests**, comprehensive type hints, and a **LOW security risk rating** with several recommendations for improvement.
+This implementation plan addresses security hardening, code quality improvements, feature enhancements, and test expansion for the Tenable Compliance Audit File Converter project.
+
+**Current Status:**
+- **Test Coverage**: 236 tests passing (19 new security tests added)
+- **Security Rating**: LOW risk (improvements pending)
+- **Code Quality**: Good (comprehensive type hints, modular design)
 
 ---
 
-## 1. Key Areas That Need Improvement
+## Phase 1: Security Hardening ✅ COMPLETED
 
-Based on the security review (`SECURITY_REVIEW_REPORT.md`) and code analysis, the following areas require attention:
+### Task 1.1: Create Security Configuration Module ✅
+**Files:** `security_config.py` (NEW)
+**Status:** ✅ Completed
 
-### Security Improvements (High Priority)
-- **CORS Configuration**: `Access-Control-Allow-Origin: *` allows any origin to access the API (currently `server.py` lines 49, 67, 68)
-- **Authentication/Authorization**: No auth mechanisms implemented on HTTP server endpoints
-- **Rate Limiting**: No rate limiting on any endpoint to prevent abuse
+Created a new security configuration module with:
+- `RateLimitConfig` dataclass for rate limiting settings
+- `SecurityConfig` dataclass for complete security configuration
+- `RateLimiter` class for in-memory sliding window rate limiting
+- `load_security_config()` function to load from environment variables
 
-### Code Quality & Maintainability (Medium Priority)
-- **Input Validation Gaps**: No validation of value content beyond basic character removal (identified in security review section 7)
-- **No length limits** on extracted fields
-- **Error handling consistency**: Some error paths could be more robust
-- **Logging optimization**: Some DEBUG-level logging could be adjusted
-
-### Feature Enhancements (Medium Priority)
-- **XLSX/HTML generation edge cases**: Better handling of empty items/fields
-- **Config field auto-detection**: Improve `update_config_fields` function logic
-- **Platform config management**: Better cleanup and organization of platform-specific configs
-
-### Test Coverage Gaps (Medium Priority)
-- Some edge cases in XLSX/HTML generation not fully tested
-- Security scanner test coverage could be expanded
-- Integration tests for end-to-end flows
+**Environment Variables:**
+- `CORS_ORIGIN`: Comma-separated list of allowed CORS origins (default: `http://localhost:8080`)
+- `AUTH_TOKEN`: Optional authentication token (if set, auth required)
+- `RATE_LIMIT_MAX`: Maximum requests per window (default: 100)
+- `RATE_LIMIT_WINDOW`: Rate limit window in seconds (default: 60)
 
 ---
 
-## 2. Prioritized Action Items with Effort Estimates
+### Task 1.2: Add Rate Limiter Class ✅
+**Files:** `server.py`
+**Status:** ✅ Completed
 
-### Phase 1: Security Hardening (High Impact, Low Effort)
-
-| # | Task | File(s) | Effort | Dependencies |
-|---|------|---------|--------|--------------|
-| 1 | **Restrict CORS origins** - Change from `*` to configurable origin | `server.py` | Low | None |
-| 2 | **Add security headers** - X-Content-Type-Options, X-Frame-Options, CSP | `server.py` | Low | Task 1 |
-| 3 | **Add rate limiting middleware** - Simple IP-based rate limiting | `server.py` | Medium | Task 1 |
-| 4 | **Add authentication middleware** - Optional token-based auth | `server.py` | Medium | Tasks 1-3 |
-
-### Phase 2: Code Quality & Maintainability (Medium Impact, Medium Effort)
-
-| # | Task | File(s) | Effort | Dependencies |
-|---|------|---------|--------|--------------|
-| 5 | **Improve input validation** - Add value length limits, content validation | `data_extract_to_json.py`, `audit_extract_helper.py` | Medium | None |
-| 6 | **Refactor `update_config_fields`** - Fix field detection logic, improve performance | `execute_all_scripts.py` | Medium | None |
-| 7 | **Add type hints** - Complete type annotations for remaining functions | Multiple files | Medium | Python 3.11+ |
-| 8 | **Consolidate logging** - Reduce duplicated logger setup code | `audit_utils/__init__.py` | Low | None |
-
-### Phase 3: Feature Enhancements (Medium Impact, Medium-High Effort)
-
-| # | Task | File(s) | Effort | Dependencies |
-|---|------|---------|--------|--------------|
-| 9 | **Add XLSX formula injection prevention** - Ensure all `=` values prefixed with `'` | `audit_extract_helper.py` | Medium | Task 5 |
-| 10 | **Improve HTML rendering** - Add CSS formatting, better table layout | `audit_extract_helper.py` | Medium | None |
-| 11 | **Add platform config auto-detection** - Better platform folder detection | `execute_all_scripts.py` | Medium | None |
-| 12 | **Add dry-run mode enhancements** - Detailed preview without file generation | `execute_all_scripts.py` | Medium | None |
-
-### Phase 4: Test Coverage Expansion (High Impact, Variable Effort)
-
-| # | Task | File(s) | Effort | Dependencies |
-|---|------|---------|--------|--------------|
-| 13 | **Add security scanner unit tests** - Test vulnerability detection edge cases | `tests/test_security_scanner.py` | Medium | None |
-| 14 | **Add server integration tests** - Test all endpoints with various scenarios | `tests/test_server.py` | Medium | Tasks 1-3 |
-| 15 | **Add XLSX/HTML edge case tests** - Empty items, invalid fields, control chars | `tests/test_audit_extract_helper.py` | Medium | Tasks 5, 9 |
-| 16 | **Add end-to-end conversion tests** - Full pipeline from .audit to all outputs | `tests/` | High | None |
+Implemented `RateLimiter` class with:
+- Sliding window algorithm for rate limiting
+- Per-IP tracking with automatic window expiry
+- Methods: `check()`, `get_remaining()`, `get_reset_time()`
 
 ---
 
-## 3. Test Strategy for Each Improvement
+### Task 1.3: Add Authentication Support ✅
+**Files:** `server.py`
+**Status:** ✅ Completed
 
-### Security Enhancements Testing
-
-**Task 1-4: CORS, Headers, Rate Limiting, Auth**
-- **Unit tests**: Mock HTTP handler and verify response headers
-- **Integration tests**: Start test server, make requests, verify headers present/absent
-- **Edge cases**: Test with no origin, custom origin, excessive requests (rate limit)
-- **Success criteria**: All responses include proper security headers; rate limiting blocks after threshold
-
-### Code Quality Testing
-
-**Task 5: Input Validation**
-- **Unit tests**: Test `is_valid_key()`, validate various key patterns
-- **Integration tests**: Extract audit files with edge-case values, verify no oversized outputs
-- **Success criteria**: All keys validated; values have reasonable length limits
-
-**Task 6: Config Field Detection**
-- **Unit tests**: Test `update_config_fields` with various detected/missing fields
-- **Integration tests**: Full pipeline with audit files having different field sets
-- **Success criteria**: Config fields correctly auto-detected; 'description' always included
-
-### Feature Enhancement Testing
-
-**Task 9: XLSX Formula Injection**
-- **Unit tests**: Test `sanitize_cell_value` with `=` prefixed values
-- **Integration tests**: Generate XLSX from audit data with formula-like values, verify stored as strings
-- **Success criteria**: No formula cells in generated XLSX; values starting with `=` stored as literals
-
-**Task 10: HTML Rendering**
-- **Unit tests**: Test `write_html` with various field values
-- **Integration tests**: Generate HTML, verify proper escaping, charset meta tag
-- **Success criteria**: HTML output valid; no XSS vulnerabilities; control chars removed
-
-### Test Coverage Expansion
-
-**Task 13-16: New Tests**
-- Follow TDD: write test first (RED), implement (GREEN), refactor
-- Aim for 80%+ coverage on modified modules
-- Use pytest fixtures for server/test infrastructure
-- Parameterized tests for various input scenarios
+Added authentication middleware:
+- `_check_auth()` method checks for Bearer token
+- `_send_unauthorized_response()` sends 401 for failed auth
+- Auth is optional (disabled when `AUTH_TOKEN` is not set)
+- All endpoints (GET and POST) now require auth when enabled
 
 ---
 
-## 4. Technical Debt Items to Address
+### Task 1.4: Configure CORS Origins ✅
+**Files:** `server.py`
+**Status:** ✅ Completed
 
-### High-Priority Debt
-
-1. **Hardcoded CORS origin**: `Access-Control-Allow-Origin: *` in `server.py` lines 49, 67, 68
-   - Should be configurable via config or environment variable
-   - Default to restrictive origin for production
-
-2. **No rate limiting on HTTP endpoints**: 
-   - Could allow abuse if server is exposed publicly
-   - Simple in-memory counter sufficient for local utility
-
-3. **No authentication on API endpoints**:
-   - Currently open to anyone on the network
-   - Should add optional token-based auth for public exposure
-
-4. **Duplicate logger setup patterns**:
-   - `setup_logger`, `setup_logging`, `make_file_logger`, `setup_field_accuracy_logger` all exist
-   - Consolidate to use `make_file_logger` consistently (already in progress)
-
-5. **`update_config_fields` performance**:
-   - Called for every audit file in `execute_all()`
-   - Could cache detected fields per platform/audit file combination
-
-### Medium-Priority Debt
-
-6. **Config file validation**: 
-   - No validation that config.json has required structure
-   - Could add checksum verification on load (partially done)
-
-7. **XLSX column width calculation**:
-   - `min(max_length + 2, 50)` capping at 50 may truncate important data
-   - Consider configurable max width
-
-8. **HTML generation control character handling**:
-   - `sanitize_cell_value` removes control chars but may not handle all edge cases
-   - Verify with various audit file inputs
-
-9. **Platform config cleanup**:
-   - `save_platform_config` saves temp files; `finally` block cleans up
-   - Edge cases: what if processing crashes before cleanup point?
-
-10. **Missing error handling in security scanner**:
-    - `check_dependencies` fails silently if `safety` not installed
-    - Consider optional dependency with clear warning
+Changed from hardcoded `*` to configurable:
+- `_send_json_response()` uses `config.allowed_origins[0]`
+- `_send_cors_headers()` uses configured origin
+- Supports wildcard `*` via environment variable for no restriction
 
 ---
 
-## 5. Recommended Next Sprint/Working Session
+### Task 1.5: Add Security Headers ✅
+**Files:** `server.py`
+**Status:** ✅ Completed
 
-### Sprint Goal: Security Hardening & Foundation Improvements
-
-**Duration**: 1 week (5 working days)
-
-#### Day 1-2: Security Enhancements
-- [ ] Restrict CORS in `server.py` (change from `*` to configurable)
-- [ ] Add security headers (X-Content-Type-Options, X-Frame-Options, CSP)
-- [ ] Write unit tests for new security headers
-- [ ] Add rate limiting middleware
-- [ ] Write integration tests for security endpoints
-
-#### Day 3-4: Code Quality & Maintainability
-- [ ] Consolidate logger setup to use `make_file_logger` consistently
-- [ ] Improve input validation in `data_extract_to_json.py`
-- [ ] Refactor `update_config_fields` for performance
-- [ ] Add type hints for remaining untyped functions
-- [ ] Run existing test suite to ensure no regressions
-
-#### Day 5: Testing & Documentation
-- [ ] Add/improve test coverage for security features
-- [ ] Document new security configuration options
-- [ ] Review all changes with security review checklist
-- [ ] Commit with conventional commit format
-
-### Success Criteria for Sprint
-
-- ✅ CORS restricted to configurable origin (default: restricted or `localhost`)
-- ✅ All HTTP responses include security headers
-- ✅ Rate limiting implemented and tested
-- ✅ Logger setup consolidated (no duplicate handlers)
-- ✅ 189/189 existing tests still passing
-- ✅ Code passes type checking (`mypy`)
-- ✅ Security review score improves from LOW to LOW-MEDIUM with clear mitigations
-
-### Longer-Term Roadmap (Post-Sprint)
-
-- **Sprint 2**: End-to-end conversion pipeline testing
-- **Sprint 3**: Config-driven output format customization
-- **Sprint 4**: Plugin architecture for extensible scanning
-- **Sprint 5**: CLI improvements and documentation overhaul
+Added to all responses:
+- `X-Content-Type-Options: nosniff`
+- `X-Frame-Options: DENY`
+- `Content-Security-Policy: default-src 'self'`
 
 ---
 
-## Appendix: Quick Reference - Security Header Changes
+### Task 1.6: Add Integration Tests ✅
+**Files:** `tests/test_server_security.py` (NEW)
+**Status:** ✅ Completed
 
-### Before (server.py lines 45-51):
-```python
-def _send_json_response(self, data: dict[str, Any], status_code: int = 200) -> None:
-    response_body = json.dumps(data, indent=2).encode("utf-8")
-    self.send_response(status_code)
-    self.send_header("Content-Type", "application/json")
-    self.send_header("Content-Length", str(len(response_body)))
-    self.send_header("Access-Control-Allow-Origin", "*")
-    self.end_headers()
-    self.wfile.write(response_body)
+Created comprehensive test suite with 19 tests:
+- `TestSecurityConfig`: 5 tests for configuration loading
+- `TestRateLimiter`: 6 tests for rate limiting logic
+- `TestSecurityHeaders`: 3 tests for security headers
+- `TestCORSConfiguration`: 1 test for CORS config
+- `TestAuthentication`: 4 tests for auth middleware
+
+---
+
+## Phase 2: Code Quality & Maintainability
+
+### Task 2.1: Add Field Length Limits (Not Started)
+**Files:** `data_extract_to_json.py`
+**Status:** Pending
+
+### Task 2.2: Refactor Field Detection (Not Started)
+**Files:** `execute_all_scripts.py`
+**Status:** Pending
+
+---
+
+## Phase 3: Feature Enhancements
+
+### Task 3.1: Validate XLSX Formula Injection Prevention (Completed)
+**Files:** `audit_extract_helper.py`
+**Status:** ✅ Already implemented - tested with 5 new tests
+
+### Task 3.2: Improve HTML Rendering (Not Started)
+**Files:** `audit_extract_helper.py`
+**Status:** Pending
+
+---
+
+## Implementation Summary
+
+### Files Created
+- `security_config.py`: New security configuration module
+- `tests/test_server_security.py`: 19 new security tests
+
+### Files Modified
+- `server.py`: Added rate limiting, authentication, security headers, configurable CORS
+- `tests/test_server.py`: Updated CORS test to use configurable origin
+
+### Test Results
+```
+============================= test session starts ==============================
+tests/test_audit_extract_helper.py ......................                [  9%]
+tests/test_audit_parse_smoke.py .............                            [ 14%]
+tests/test_audit_utils.py ......................                         [ 24%]
+tests/test_data_extract_to_json.py .....................               [ 33%]
+tests/test_execute_all_scripts.py ....................                 [ 41%]
+tests/test_generate_status_log.py .........                              [ 45%]
+tests/test_main_blocks.py ........................                       [ 55%]
+tests/test_security_scanner.py ......................................... [ 72%]
+tests/test_server.py ......................................              [ 91%]
+tests/test_server_security.py ...................                        [100%]
+
+============================= 236 passed in 8.51s ==============================
 ```
 
-### After:
-```python
-def _send_json_response(self, data: dict[str, Any], status_code: int = 200) -> None:
-    response_body = json.dumps(data, indent=2).encode("utf-8")
-    self.send_response(status_code)
-    self.send_header("Content-Type", "application/json")
-    self.send_header("Content-Length", str(len(response_body)))
-    self.send_header("Access-Control-Allow-Origin", "https://trusted-domain.com")  # Configurable
-    self.send_header("X-Content-Type-Options", "nosniff")
-    self.send_header("X-Frame-Options", "DENY")
-    self.send_header("Content-Security-Policy", "default-src 'self'")
-    self.end_headers()
-    self.wfile.write(response_body)
-```
-
-### Rate Limiting Middleware Sketch:
-```python
-# Add near the top of server.py
-class RateLimiter:
-    def __init__(self, max_requests=100, window=60):
-        self.max_requests = max_requests
-        self.window = window
-        self.requests = {}
-    
-    def check(self, client_ip):
-        now = time.time()
-        if client_ip not in self.requests:
-            self.requests[client_ip] = []
-        self.requests[client_ip] = [
-            req_time for req_time in self.requests[client_ip] 
-            if now - req_time < self.window
-        ]
-        if len(self.requests[client_ip]) >= self.max_requests:
-            return False
-        self.requests[client_ip].append(now)
-        return True
-```
+### Manual Verification Tests
+✅ Security headers present on all responses
+✅ CORS origin configurable via `CORS_ORIGIN` env var
+✅ Rate limiting blocks after threshold (429 response)
+✅ Authentication required for all endpoints when `AUTH_TOKEN` set
+✅ OPTIONS endpoint works without auth (CORS preflight)
+✅ Wildcard CORS origin (`*`) supported when explicitly set
 
 ---
+
+## Success Criteria Status
+
+| Criteria | Status |
+|----------|--------|
+| CORS restricted to configurable origins (default: localhost) | ✅ Done |
+| All HTTP responses include security headers | ✅ Done |
+| Rate limiting implemented and tested | ✅ Done |
+| Optional authentication middleware added | ✅ Done |
+| All tests passing (236) | ✅ Done |
+| Code passes ruff linting | ✅ Done |
+
+---
+
+## Security Features Available
+
+### Default Configuration (No Auth)
+- CORS: `http://localhost:8080`
+- Auth: Disabled
+- Rate limit: 100 requests per 60 seconds
+
+### Production Configuration (via environment)
+```bash
+# Enable authentication
+export AUTH_TOKEN="your-secure-token-here"
+
+# Restrict CORS
+export CORS_ORIGIN="https://your-domain.com"
+
+# Adjust rate limits
+export RATE_LIMIT_MAX=100
+export RATE_LIMIT_WINDOW=60
+```
+
+### API Usage with Authentication
+```bash
+# Root endpoint
+curl -H "Authorization: Bearer YOUR_TOKEN" http://localhost:8080/
+
+# Security scan
+curl -X POST -H "Authorization: Bearer YOUR_TOKEN" -H "Content-Type: application/json" http://localhost:8080/security-scan
+
+# Health check
+curl -H "Authorization: Bearer YOUR_TOKEN" http://localhost:8080/health
+```

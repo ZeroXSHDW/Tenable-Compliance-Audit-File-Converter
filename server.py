@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
+from security_config import get_config, get_rate_limiter
 from security_scanner import SecurityScanner
 
 # Configure logging
@@ -46,7 +47,21 @@ class SecurityScanHandler(BaseHTTPRequestHandler):
         self.send_response(status_code)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(response_body)))
-        self.send_header("Access-Control-Allow-Origin", "*")
+
+        # Security headers
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Content-Security-Policy", "default-src 'self'")
+
+        # CORS header (configurable origin)
+        config = get_config()
+        if "*" in config.allowed_origins:
+            self.send_header("Access-Control-Allow-Origin", "*")
+        else:
+            # Use the first configured origin for simplicity
+            cors_origin = config.allowed_origins[0] if config.allowed_origins else "*"
+            self.send_header("Access-Control-Allow-Origin", cors_origin)
+
         self.end_headers()
         self.wfile.write(response_body)
 
@@ -61,12 +76,74 @@ class SecurityScanHandler(BaseHTTPRequestHandler):
             {"success": False, "error": message, "timestamp": datetime.now().isoformat()}, status_code
         )
 
+    def _check_rate_limit(self) -> bool:
+        """Check if the request should be rate limited.
+
+        Returns:
+            True if request should be allowed, False if rate limited.
+        """
+        client_ip = self.client_address[0]
+        limiter = get_rate_limiter()
+        return limiter.check(client_ip)
+
+    def _check_auth(self) -> bool:
+        """Check if the request has valid authentication.
+
+        Returns:
+            True if authenticated or auth is disabled, False if unauthorized.
+        """
+        config = get_config()
+
+        if config.auth_token is None or config.auth_token == "":
+            # Auth is disabled
+            return True
+
+        # Check Authorization header
+        auth_header = self.headers.get("Authorization", "") or ""
+        if auth_header.startswith("Bearer "):
+            token = auth_header[7:]  # Remove "Bearer " prefix
+            return token == config.auth_token
+
+        return False
+
+    def _send_unauthorized_response(self) -> None:
+        """Send a 401 Unauthorized response."""
+        self._send_error_response("Unauthorized: valid authentication token required", 401)
+
+    def _send_rate_limited_response(self) -> None:
+        """Send a 429 Too Many Requests response."""
+        self.send_response(429)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        config = get_config()
+        if "*" in config.allowed_origins:
+            self.send_header("Access-Control-Allow-Origin", "*")
+        else:
+            cors_origin = config.allowed_origins[0] if config.allowed_origins else "*"
+            self.send_header("Access-Control-Allow-Origin", cors_origin)
+        self.end_headers()
+        response = json.dumps({
+            "success": False,
+            "error": "Rate limit exceeded",
+            "retry_after": 60,
+            "timestamp": datetime.now().isoformat()
+        }).encode("utf-8")
+        self.wfile.write(response)
+
     def _send_cors_headers(self) -> None:
         """Send CORS headers for OPTIONS requests."""
+        config = get_config()
         self.send_response(200)
-        self.send_header("Access-Control-Allow-Origin", "*")
+
+        if "*" in config.allowed_origins:
+            self.send_header("Access-Control-Allow-Origin", "*")
+        else:
+            cors_origin = config.allowed_origins[0] if config.allowed_origins else "*"
+            self.send_header("Access-Control-Allow-Origin", cors_origin)
+
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
         self.end_headers()
 
     def do_OPTIONS(self) -> None:
@@ -75,6 +152,16 @@ class SecurityScanHandler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         """Handle GET requests."""
+        # Check rate limit first
+        if not self._check_rate_limit():
+            self._send_rate_limited_response()
+            return
+
+        # Check authentication
+        if not self._check_auth():
+            self._send_unauthorized_response()
+            return
+
         parsed_path = urlparse(self.path)
         path = parsed_path.path
 
@@ -91,6 +178,16 @@ class SecurityScanHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         """Handle POST requests."""
+        # Check rate limit first
+        if not self._check_rate_limit():
+            self._send_rate_limited_response()
+            return
+
+        # Check authentication
+        if not self._check_auth():
+            self._send_unauthorized_response()
+            return
+
         parsed_path = urlparse(self.path)
         path = parsed_path.path
 

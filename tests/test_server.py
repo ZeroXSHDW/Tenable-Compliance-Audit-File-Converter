@@ -344,7 +344,10 @@ class TestHandlerMethodsDirectly(unittest.TestCase):
         handler.end_headers = lambda: None
 
         handler._send_cors_headers()
-        self.assertEqual(getattr(handler, "header_Access-Control-Allow-Origin", None), "*")
+        # CORS is now configurable - default is http://localhost:8080
+        cors_origin = getattr(handler, "header_Access-Control-Allow-Origin", None)
+        self.assertIsNotNone(cors_origin)
+        self.assertIn("localhost", cors_origin)  # Default origin should contain localhost
         self.assertEqual(getattr(handler, "header_Access-Control-Allow-Methods", None), "GET, POST, OPTIONS")
 
     def test_log_message_method(self):
