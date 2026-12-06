@@ -175,6 +175,7 @@ API_KEY = "sk-xxxxxxxx"
 
 # Use:
 import os
+
 API_KEY = os.getenv("OPENAI_API_KEY")
 if not API_KEY:
     raise ValueError("OPENAI_API_KEY environment variable not set")
@@ -217,6 +218,7 @@ def authenticate(handler):
             self._send_error_response("Unauthorized", 401)
             return
         handler(self)
+
     return check
 ```
 
@@ -227,26 +229,24 @@ Implement rate limiting for public endpoints:
 # Simple rate limiting example
 import time
 
+
 class RateLimiter:
     def __init__(self, max_requests=100, window=60):
         self.max_requests = max_requests
         self.window = window
         self.requests = {}
-    
+
     def check(self, client_id):
         now = time.time()
         if client_id not in self.requests:
             self.requests[client_id] = []
-        
+
         # Remove old requests outside the window
-        self.requests[client_id] = [
-            req_time for req_time in self.requests[client_id]
-            if now - req_time < self.window
-        ]
-        
+        self.requests[client_id] = [req_time for req_time in self.requests[client_id] if now - req_time < self.window]
+
         if len(self.requests[client_id]) >= self.max_requests:
             return False
-        
+
         self.requests[client_id].append(now)
         return True
 ```

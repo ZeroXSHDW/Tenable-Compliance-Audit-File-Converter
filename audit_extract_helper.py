@@ -197,9 +197,7 @@ def validate_xlsx_schema(
         # Validate headers
         actual_headers = [cell.value for cell in ws[1] if cell.value is not None]
         if actual_headers != expected_fields:
-            logger.warning(
-                f"XLSX header mismatch in {xlsx_file}: expected {expected_fields}, got {actual_headers}"
-            )
+            logger.warning(f"XLSX header mismatch in {xlsx_file}: expected {expected_fields}, got {actual_headers}")
         else:
             logger.debug(f"XLSX headers validated for {xlsx_file}")
 
@@ -210,8 +208,7 @@ def validate_xlsx_schema(
                 if cell is not None and isinstance(cell.value, str) and cell.value.startswith("="):
                     formula_cells += 1
                     logger.warning(
-                        f"Potential formula injection detected in {xlsx_file}: "
-                        f"cell {cell.coordinate} starts with '='"
+                        f"Potential formula injection detected in {xlsx_file}: cell {cell.coordinate} starts with '='"
                     )
 
         if formula_cells == 0:
@@ -226,9 +223,7 @@ def validate_xlsx_schema(
                 width = dim.width
                 if not (1 <= width <= 50):
                     column_width_issues += 1
-                    logger.debug(
-                        f"Column {col_letter} width {width} outside valid range (1-50) in {xlsx_file}"
-                    )
+                    logger.debug(f"Column {col_letter} width {width} outside valid range (1-50) in {xlsx_file}")
 
         if column_width_issues == 0:
             logger.debug(f"All column widths valid for {xlsx_file}")

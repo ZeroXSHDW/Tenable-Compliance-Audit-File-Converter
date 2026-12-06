@@ -39,7 +39,7 @@ class TestSecurityScanServer(unittest.TestCase):
     def _find_free_port():
         """Find a free port for testing."""
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-            s.bind(('', 0))
+            s.bind(("", 0))
             s.listen(1)
             return s.getsockname()[1]
 
@@ -128,32 +128,20 @@ class TestSecurityScanServer(unittest.TestCase):
         """Test POST /security-scan with custom output directory."""
         with tempfile.TemporaryDirectory() as tmpdir:
             output_dir = Path(tmpdir) / "security_output"
-            status, response = self._make_request(
-                "/security-scan",
-                method="POST",
-                data={"output_dir": str(output_dir)}
-            )
+            status, response = self._make_request("/security-scan", method="POST", data={"output_dir": str(output_dir)})
             self.assertEqual(status, 200)
             self.assertTrue(response["success"])
 
     def test_security_scan_with_custom_project_root(self):
         """Test POST /security-scan with custom project root."""
         with tempfile.TemporaryDirectory() as tmpdir:
-            status, response = self._make_request(
-                "/security-scan",
-                method="POST",
-                data={"project_root": tmpdir}
-            )
+            status, response = self._make_request("/security-scan", method="POST", data={"project_root": tmpdir})
             self.assertEqual(status, 200)
             self.assertTrue(response["success"])
 
     def test_security_scan_with_empty_body(self):
         """Test POST /security-scan with empty JSON body."""
-        status, response = self._make_request(
-            "/security-scan",
-            method="POST",
-            data={}
-        )
+        status, response = self._make_request("/security-scan", method="POST", data={})
         self.assertEqual(status, 200)
         self.assertTrue(response["success"])
 
@@ -272,9 +260,11 @@ class TestMainFunction(unittest.TestCase):
         """Test that main creates reports directory."""
         import sys
 
-        with tempfile.TemporaryDirectory() as tmpdir, patch.object(
-            sys, 'argv', ['server.py', '--host', tmpdir, '--port', '9999']
-        ), contextlib.suppress(SystemExit):
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            patch.object(sys, "argv", ["server.py", "--host", tmpdir, "--port", "9999"]),
+            contextlib.suppress(SystemExit),
+        ):
             # main() would run the server which would block
             # So we just test that the function exists and can be imported
             self.assertTrue(callable(main))
@@ -304,10 +294,10 @@ class TestHandlerMethodsDirectly(unittest.TestCase):
         handler.client_address = ("127.0.0.1", 12345)
 
         handler._send_error_response("Test error message", 400)
-        self.assertTrue(hasattr(handler.wfile, 'data'))
-        response = json.loads(handler.wfile.data.decode('utf-8'))
-        self.assertFalse(response['success'])
-        self.assertIn('error', response)
+        self.assertTrue(hasattr(handler.wfile, "data"))
+        response = json.loads(handler.wfile.data.decode("utf-8"))
+        self.assertFalse(response["success"])
+        self.assertIn("error", response)
 
     def test_send_json_response_custom_status(self):
         """Test _send_json_response with custom status code."""
@@ -323,7 +313,7 @@ class TestHandlerMethodsDirectly(unittest.TestCase):
 
         handler.wfile = MockWriter()
         handler.headers = MockHeaders()
-        handler.send_response = lambda code: setattr(handler, '_status_code', code)
+        handler.send_response = lambda code: setattr(handler, "_status_code", code)
         handler.send_header = lambda k, v: None
         handler.end_headers = lambda: None
 
@@ -335,12 +325,12 @@ class TestHandlerMethodsDirectly(unittest.TestCase):
         handler = SecurityScanHandler.__new__(SecurityScanHandler)
 
         handler.send_response = lambda code: None
-        handler.send_header = lambda k, v: setattr(handler, f'header_{k}', v)
+        handler.send_header = lambda k, v: setattr(handler, f"header_{k}", v)
         handler.end_headers = lambda: None
 
         handler._send_cors_headers()
-        self.assertEqual(getattr(handler, 'header_Access-Control-Allow-Origin', None), '*')
-        self.assertEqual(getattr(handler, 'header_Access-Control-Allow-Methods', None), 'GET, POST, OPTIONS')
+        self.assertEqual(getattr(handler, "header_Access-Control-Allow-Origin", None), "*")
+        self.assertEqual(getattr(handler, "header_Access-Control-Allow-Methods", None), "GET, POST, OPTIONS")
 
     def test_log_message_method(self):
         """Test log_message method."""

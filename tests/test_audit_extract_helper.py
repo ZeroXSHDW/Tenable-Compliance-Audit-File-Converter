@@ -423,6 +423,7 @@ class TestValidateXlsxSchema(unittest.TestCase):
 
             # Write XLSX (which calls validation internally)
             from audit_extract_helper import write_xlsx
+
             write_xlsx(str(xlsx_path), fields, items, config, self.logger)
 
             # Validate should not raise, and should log success

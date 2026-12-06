@@ -23,9 +23,7 @@ from security_scanner import SecurityScanner
 
 # Configure logging
 logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s - %(levelname)s - %(message)s",
-    handlers=[logging.StreamHandler(sys.stdout)]
+    level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s", handlers=[logging.StreamHandler(sys.stdout)]
 )
 logger = logging.getLogger("server")
 
@@ -59,11 +57,9 @@ class SecurityScanHandler(BaseHTTPRequestHandler):
             message: Error message.
             status_code: HTTP status code.
         """
-        self._send_json_response({
-            "success": False,
-            "error": message,
-            "timestamp": datetime.now().isoformat()
-        }, status_code)
+        self._send_json_response(
+            {"success": False, "error": message, "timestamp": datetime.now().isoformat()}, status_code
+        )
 
     def _send_cors_headers(self) -> None:
         """Send CORS headers for OPTIONS requests."""
@@ -105,25 +101,24 @@ class SecurityScanHandler(BaseHTTPRequestHandler):
 
     def _handle_root(self) -> None:
         """Handle root endpoint."""
-        self._send_json_response({
-            "service": "Tenable Compliance Audit File Converter API",
-            "version": "2.3.2",
-            "endpoints": {
-                "GET /": "Server info",
-                "GET /health": "Health check",
-                "POST /security-scan": "Run security scan",
-                "GET /security-report": "Get latest report",
-                "GET /security-summary": "Get security summary"
-            },
-            "timestamp": datetime.now().isoformat()
-        })
+        self._send_json_response(
+            {
+                "service": "Tenable Compliance Audit File Converter API",
+                "version": "2.3.2",
+                "endpoints": {
+                    "GET /": "Server info",
+                    "GET /health": "Health check",
+                    "POST /security-scan": "Run security scan",
+                    "GET /security-report": "Get latest report",
+                    "GET /security-summary": "Get security summary",
+                },
+                "timestamp": datetime.now().isoformat(),
+            }
+        )
 
     def _handle_health(self) -> None:
         """Handle health check endpoint."""
-        self._send_json_response({
-            "status": "healthy",
-            "timestamp": datetime.now().isoformat()
-        })
+        self._send_json_response({"status": "healthy", "timestamp": datetime.now().isoformat()})
 
     def _handle_security_scan(self) -> None:
         """Handle security scan endpoint."""
@@ -150,10 +145,7 @@ class SecurityScanHandler(BaseHTTPRequestHandler):
             logger.info(f"Starting security scan request from {self.client_address[0]}")
 
             # Create scanner with optional parameters
-            scanner = SecurityScanner(
-                project_root=project_root_path,
-                output_dir=output_dir_path
-            )
+            scanner = SecurityScanner(project_root=project_root_path, output_dir=output_dir_path)
 
             # Run the scan
             results = scanner.run_all_scans()
@@ -162,14 +154,16 @@ class SecurityScanHandler(BaseHTTPRequestHandler):
             report_path = scanner.generate_report()
 
             # Return success response
-            self._send_json_response({
-                "success": True,
-                "message": "Security scan completed",
-                "report_path": str(report_path),
-                "findings": results["findings"],
-                "summary": results["summary"],
-                "timestamp": datetime.now().isoformat()
-            })
+            self._send_json_response(
+                {
+                    "success": True,
+                    "message": "Security scan completed",
+                    "report_path": str(report_path),
+                    "findings": results["findings"],
+                    "summary": results["summary"],
+                    "timestamp": datetime.now().isoformat(),
+                }
+            )
 
         except Exception as e:
             logger.error(f"Security scan failed: {e}")
@@ -197,11 +191,7 @@ class SecurityScanHandler(BaseHTTPRequestHandler):
             with open(report_path, encoding="utf-8") as f:
                 report_data = json.load(f)
 
-            self._send_json_response({
-                "success": True,
-                "report_path": str(report_path),
-                "data": report_data
-            })
+            self._send_json_response({"success": True, "report_path": str(report_path), "data": report_data})
 
         except Exception as e:
             logger.error(f"Failed to read security report: {e}")
@@ -216,12 +206,14 @@ class SecurityScanHandler(BaseHTTPRequestHandler):
             # Run just the scans to get summary (don't save report)
             scanner.run_all_scans()
 
-            self._send_json_response({
-                "success": True,
-                "summary": scanner.results["summary"],
-                "total_issues": sum(scanner.results["summary"].values()),
-                "timestamp": datetime.now().isoformat()
-            })
+            self._send_json_response(
+                {
+                    "success": True,
+                    "summary": scanner.results["summary"],
+                    "total_issues": sum(scanner.results["summary"].values()),
+                    "timestamp": datetime.now().isoformat(),
+                }
+            )
 
         except Exception as e:
             logger.error(f"Failed to get security summary: {e}")
@@ -252,17 +244,8 @@ def main() -> None:
     parser = __import__("argparse").ArgumentParser(
         description="HTTP server for Tenable Compliance Audit File Converter"
     )
-    parser.add_argument(
-        "--host",
-        default="0.0.0.0",
-        help="Host to bind to (default: 0.0.0.0)"
-    )
-    parser.add_argument(
-        "--port",
-        type=int,
-        default=8080,
-        help="Port to listen on (default: 8080)"
-    )
+    parser.add_argument("--host", default="0.0.0.0", help="Host to bind to (default: 0.0.0.0)")
+    parser.add_argument("--port", type=int, default=8080, help="Port to listen on (default: 8080)")
 
     args = parser.parse_args()
 
