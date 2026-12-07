@@ -10,6 +10,7 @@ from audit_extract_helper import process_file
 from audit_parse_detector import detect_audit_fields
 from audit_utils import (
     get_config_checksum,
+    get_debug_dir,
     init_config,
     make_file_logger,
     setup_logging,
@@ -520,7 +521,7 @@ def execute_all(
 
         # Compute and log statistics
         compute_field_statistics(audit_dir, config, logger, field_logger)
-        debug_dir = config.get("directories", {}).get("debug_dir")
+        debug_dir = get_debug_dir(config)
         compute_xlsx_statistics(output_dir, logger, field_logger, debug_dir)
 
         # Auto-reconcile config.json key_fields with union of detected fields across all platforms

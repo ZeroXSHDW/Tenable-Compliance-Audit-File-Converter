@@ -7,7 +7,7 @@ import sys
 import time
 from datetime import datetime
 
-from audit_utils import cached_config, setup_logger, validate_json_file
+from audit_utils import cached_config, get_debug_dir, setup_logger, validate_json_file
 
 __version__ = "2.2.1"
 __changelog__ = """
@@ -58,10 +58,7 @@ def generate_status(output_dir: str, config: dict, logger: logging.Logger) -> No
         json_files: list[str] = glob.glob(os.path.join(output_dir, "**", "extracted_data_*.json"), recursive=True)
         xlsx_files: list[str] = glob.glob(os.path.join(output_dir, "**", "extracted_*.xlsx"), recursive=True)
 
-        debug_dir = config.get("directories", {}).get("debug_dir", "debug")
-        # Ensure debug_dir has a default if not set
-        if not debug_dir:
-            debug_dir = "debug"
+        debug_dir = get_debug_dir(config)
         log_file = os.path.join(debug_dir, "extract_parse_status_log.txt")
 
         # Ensure the directory exists
@@ -184,7 +181,7 @@ def main() -> None:
 
     try:
         config = cached_config()
-        debug_dir = config.get("directories", {}).get("debug_dir", "debug")
+        debug_dir = get_debug_dir(config)
         os.makedirs(debug_dir, exist_ok=True)
 
         logger = setup_logger("status_log", os.path.join(debug_dir, "status_log_main_log.txt"), config)

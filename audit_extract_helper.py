@@ -8,7 +8,7 @@ import time
 from html import escape
 from typing import Any
 
-from audit_utils import make_file_logger, sanitize_cell_value
+from audit_utils import get_debug_dir, make_file_logger, sanitize_cell_value
 
 # Gracefully handle openpyxl import
 try:
@@ -286,7 +286,7 @@ def process_file(
 ) -> None:
     """Process a JSON file to generate XLSX and HTML files."""
     # Ensure config has required directories
-    debug_dir = config.get("directories", {}).get("debug_dir", "debug")
+    debug_dir = get_debug_dir(config)
     os.makedirs(debug_dir, exist_ok=True)
 
     # Initialize XLSX conversion logger early

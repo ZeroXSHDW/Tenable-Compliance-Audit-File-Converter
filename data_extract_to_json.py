@@ -7,7 +7,7 @@ import re
 import sys
 from typing import Any
 
-from audit_utils import detect_encoding, make_file_logger, validate_json_file
+from audit_utils import detect_encoding, get_debug_dir, make_file_logger, validate_json_file
 
 __version__ = "2.3.2"
 __changelog__ = """
@@ -77,7 +77,7 @@ def extract_to_json(audit_file: str, output_dir: str, config: dict, logger: logg
         json_output = os.path.join(output_dir, f"extracted_data_{filename}.json")
 
         # Safely get debug_dir from config and create log directory BEFORE logger setup
-        debug_dir = config.get("directories", {}).get("debug_dir", "debug")
+        debug_dir = get_debug_dir(config)
         log_dir = os.path.join(debug_dir, "audit_logs")
         os.makedirs(log_dir, exist_ok=True)  # Create directory before log file handler
         log_file = os.path.join(log_dir, f"extract_log_{filename}.txt")
@@ -234,7 +234,7 @@ def main() -> None:
     handler.setFormatter(logging.Formatter("%(asctime)s - %(levelname)s - %(message)s"))
     logger.addHandler(handler)
 
-    debug_dir = config.get("directories", {}).get("debug_dir", "debug")
+    debug_dir = get_debug_dir(config)
     os.makedirs(debug_dir, exist_ok=True)
 
     try:

@@ -255,6 +255,21 @@ def verify_config_unchanged(config_path: str, original_checksum: str) -> bool:
         return True
 
 
+def get_debug_dir(config: dict | None = None, default: str = "debug") -> str:
+    """Get the debug directory from config.
+
+    Args:
+        config: Configuration dictionary. If None, returns the default.
+        default: Default debug directory if not set in config.
+
+    Returns:
+        Debug directory path.
+    """
+    if config is None:
+        return default
+    return config.get("directories", {}).get("debug_dir", default)
+
+
 def detect_encoding(file_path: str, logger: logging.Logger) -> tuple[str, str]:
     """Detect file encoding and read content."""
     try:
