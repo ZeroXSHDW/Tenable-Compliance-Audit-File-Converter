@@ -1,52 +1,105 @@
-# Verification Loop
+# Verification Command
+
+Run a comprehensive verification cycle to ensure the codebase is in a valid state.
 
 ## Purpose
 
-Run a comprehensive verification cycle to ensure the codebase is in a valid state. This command runs tests, linting, type checking, and other quality checks to verify that changes are correct and complete.
+Execute tests, linting, type checking, and security scans to verify that changes are correct and complete. This command provides a complete CI-like local verification workflow.
 
 ## Usage
 
 ```
-/verify [OPTIONS]
+python3 verify.py [OPTIONS]
+
+Options:
+  --fast       Skip slow tests (run only quick test suite)
+  --full       Run all verification steps including security scan
+  --no-lint    Skip linting checks
+  --no-type    Skip type checking
+  --no-security Skip security scan
+  --help       Show this help message
 ```
 
-## Workflow
+## Verification Steps
 
-1. **Run Tests** - Execute the test suite to verify all tests pass
-2. **Type Checking** - Run type checking to validate type safety
-3. **Linting** - Check code style and formatting
-4. **Security Scan** - Verify no secrets or vulnerabilities
-5. **Coverage Check** - Ensure test coverage meets minimum threshold (80%)
+Each verification step is run in order:
+
+1. **Tests** - Run pytest with all test files
+2. **Coverage** - Verify test coverage meets minimum threshold (80%)
+3. **Type Checking** - Run mypy to validate type safety
+4. **Linting** - Run ruff to check code style
+5. **Security Scan** - Run security scanner for vulnerabilities (with --full)
+
+## Exit Codes
+
+- `0` - All checks passed
+- `1` - One or more checks failed
 
 ## Output
 
-Returns a summary of verification results including:
-- Test results (pass/fail)
-- Coverage percentage
-- Linting issues
-- Security findings
-- Overall verification status (PASS/FAIL)
+The command prints a summary of each verification step:
+
+```
+============================================================
+VERIFICATION CYCLE
+============================================================
+
+✓ Tests: PASS
+✓ Coverage: 91.0% (threshold: 80.0%)
+✓ Linting: PASS
+✓ Type Checking: PASS
+✓ Security Scan: SKIPPED (use --full to enable)
+
+============================================================
+VERIFICATION SUMMARY
+============================================================
+  tests           PASS
+  coverage        PASS
+  linting         PASS
+  type_checking   PASS
+
+Overall: PASS
+============================================================
+```
 
 ## Examples
 
-### Basic verification
+### Basic verification (tests, coverage, type check, lint)
+
+```bash
+python3 verify.py
 ```
-/verify
+
+### Full verification (includes security scan)
+
+```bash
+python3 verify.py --full
 ```
 
 ### Fast verification (skip slow tests)
-```
-/verify --fast
+
+```bash
+python3 verify.py --fast
 ```
 
-### Full verification
+### Skip linting
+
+```bash
+python3 verify.py --no-lint
 ```
-/verify --full
+
+### Skip type checking
+
+```bash
+python3 verify.py --no-type
 ```
 
 ## Related Commands
 
 - `/tdd` - Test-Driven Development workflow
-- `/test-coverage` - Analyze test coverage in detail
-- `/security` - Run comprehensive security review
-- `/code-review` - Review code for quality
+- `/security-scan` - Run comprehensive security review
+- `python3 -m pytest` - Run tests directly
+- `python3 -m pytest tests/ --cov=.` - Run tests with coverage
+- `python3 -m ruff check` - Run linting directly
+- `python3 -m mypy` - Run type checking directly
+- `python3 security_scanner.py` - Run security scanner directly
