@@ -382,9 +382,10 @@ class SecurityScanner:
         # Run each scan
         logger.info("Scanning for secrets...")
         secrets_findings = self.scan_secrets()
-        # Filter out test files and prompt files for final report
+        # Filter out test files, prompt files, and documentation placeholders for final report
         secrets_findings = [
-            f for f in secrets_findings if not any(x in f["file"] for x in ["test_", "prompts/", ".pem"])
+            f for f in secrets_findings
+            if not any(x.lower() in f["file"].lower() for x in ["test_", "prompts/", ".pem", "implementation_plan", "security_scan_report"])
         ]
         self.results["findings"]["secrets"] = secrets_findings
         self.results["summary"]["total_secrets"] = len(secrets_findings)
