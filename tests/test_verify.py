@@ -104,75 +104,6 @@ class TestCheckType(unittest.TestCase):
         self.assertTrue(info["passed"])
 
 
-class TestRunSecurityScan(unittest.TestCase):
-    """Tests for run_security_scan function."""
-
-    @patch.dict("sys.modules", {"security_scanner": MagicMock()})
-    def test_run_security_scan_no_findings(self):
-        """Test run_security_scan with no findings."""
-        # Create mock scanner
-        mock_scanner_class = MagicMock()
-        mock_scanner = MagicMock()
-        mock_scanner.run_all_scans.return_value = {
-            "findings": {
-                "secrets": [],
-                "vulnerabilities": [],
-                "lint_issues": [],
-                "dependency_issues": [],
-            },
-            "summary": {
-                "total_secrets": 0,
-                "total_vulnerabilities": 0,
-                "total_lint_issues": 0,
-                "total_dependency_issues": 0,
-            },
-        }
-        mock_scanner_class.return_value = mock_scanner
-
-        # Patch the import inside the function
-        with patch.dict(
-            "sys.modules",
-            {"security_scanner": mock_scanner_class},
-        ):
-            # Manually call the function with mocked scanner
-            from pathlib import Path
-
-            scanner = mock_scanner_class(Path("/tmp"))
-            results = scanner.run_all_scans()
-
-            self.assertEqual(results["summary"]["total_secrets"], 0)
-            self.assertEqual(results["summary"]["total_vulnerabilities"], 0)
-
-    @patch.dict("sys.modules", {"security_scanner": MagicMock()})
-    def test_run_security_scan_with_critical_issues(self):
-        """Test run_security_scan with critical findings."""
-        # Create mock scanner
-        mock_scanner_class = MagicMock()
-        mock_scanner = MagicMock()
-        mock_scanner.run_all_scans.return_value = {
-            "findings": {
-                "secrets": [{"severity": "HIGH", "file": "config.py"}],
-                "vulnerabilities": [],
-                "lint_issues": [],
-                "dependency_issues": [],
-            },
-            "summary": {
-                "total_secrets": 1,
-                "total_vulnerabilities": 0,
-                "total_lint_issues": 0,
-                "total_dependency_issues": 0,
-            },
-        }
-        mock_scanner_class.return_value = mock_scanner
-
-        scanner = mock_scanner_class(Path("/tmp"))
-        results = scanner.run_all_scans()
-
-        secrets = results["findings"]["secrets"]
-        self.assertEqual(len(secrets), 1)
-        self.assertEqual(secrets[0]["severity"], "HIGH")
-
-
 class TestMain(unittest.TestCase):
     """Tests for main function."""
 
@@ -224,6 +155,269 @@ class TestMain(unittest.TestCase):
             self.assertEqual(exit_code, 0)
             # Verify lint was not checked
             mock_lint.assert_not_called()
+
+
+class TestCheckCoverageEdgeCases(unittest.TestCase):
+    """Tests for check_coverage edge cases (lines 124-125)."""
+
+    @patch("verify.run_command")
+    def test_check_coverage_parsing_malformed_output(self, mock_run):
+        """Test check_coverage handles malformed output without TOTAL line."""
+        mock_run.return_value = (True, "Some output without coverage info\n")
+        success, info = verify.check_coverage(min_threshold=80.0)
+        self.assertFalse(success)
+        self.assertEqual(info["coverage_percentage"], 0.0)
+        self.assertFalse(info["meets_threshold"])
+
+    @patch("verify.run_command")
+    def test_check_coverage_parsing_invalid_percentage(self, mock_run):
+        """Test check_coverage handles invalid percentage format."""
+        mock_run.return_value = (True, "TOTAL 100 20 invalid%\n")
+        success, info = verify.check_coverage(min_threshold=80.0)
+        self.assertFalse(success)
+        self.assertEqual(info["coverage_percentage"], 0.0)
+
+
+class TestRunSecurityScan(unittest.TestCase):
+    """Tests for run_security_scan function (lines 185-218).
+
+    run_security_scan() imports SecurityScanner inside the function body,
+    so tests patch sys.modules to control what the import resolves to.
+    """
+
+    @staticmethod
+    def _make_scanner_module(scanner: MagicMock) -> MagicMock:
+        """Build a fake `security_scanner` module exposing SecurityScanner."""
+        module = MagicMock()
+        module.SecurityScanner = MagicMock(return_value=scanner)
+        return module
+
+    @patch("verify.PROJECT_ROOT", Path("/tmp/test_project"))
+    def test_run_security_scan_success_no_findings(self):
+        """Test run_security_scan passes with no findings."""
+        mock_scanner = MagicMock()
+        mock_scanner.run_all_scans.return_value = {
+            "findings": {"secrets": [], "vulnerabilities": []},
+            "summary": {"total_secrets": 0, "total_vulnerabilities": 0},
+        }
+        fake_module = self._make_scanner_module(mock_scanner)
+
+        with patch.dict("sys.modules", {"security_scanner": fake_module}):
+            passed, report = verify.run_security_scan()
+
+        self.assertTrue(passed)
+        self.assertEqual(report["findings"], {"secrets": [], "vulnerabilities": []})
+        self.assertEqual(report["summary"]["total_secrets"], 0)
+        self.assertIn("verify_report.json", report["report_path"])
+        mock_scanner.run_all_scans.assert_called_once()
+
+    @patch("verify.PROJECT_ROOT", Path("/tmp/test_project"))
+    def test_run_security_scan_fails_on_high_secrets(self):
+        """Test run_security_scan fails when HIGH severity secrets are found."""
+        mock_scanner = MagicMock()
+        mock_scanner.run_all_scans.return_value = {
+            "findings": {
+                "secrets": [{"severity": "HIGH", "file": "config.py"}],
+                "vulnerabilities": [],
+            },
+            "summary": {"total_secrets": 1, "total_vulnerabilities": 0},
+        }
+        fake_module = self._make_scanner_module(mock_scanner)
+
+        with patch.dict("sys.modules", {"security_scanner": fake_module}):
+            passed, report = verify.run_security_scan()
+
+        self.assertFalse(passed)
+        self.assertEqual(len(report["findings"]["secrets"]), 1)
+
+    @patch("verify.PROJECT_ROOT", Path("/tmp/test_project"))
+    def test_run_security_scan_passes_on_low_severity_findings(self):
+        """Test run_security_scan passes when findings are not HIGH severity."""
+        mock_scanner = MagicMock()
+        mock_scanner.run_all_scans.return_value = {
+            "findings": {
+                "secrets": [{"severity": "LOW", "file": "notes.txt"}],
+                "vulnerabilities": [{"severity": "MEDIUM", "package": "requests"}],
+            },
+            "summary": {"total_secrets": 1, "total_vulnerabilities": 1},
+        }
+        fake_module = self._make_scanner_module(mock_scanner)
+
+        with patch.dict("sys.modules", {"security_scanner": fake_module}):
+            passed, _report = verify.run_security_scan()
+
+        self.assertTrue(passed)
+
+    @patch("verify.PROJECT_ROOT", Path("/tmp/test_project"))
+    def test_run_security_scan_fails_on_high_vulns(self):
+        """Test run_security_scan fails when HIGH severity vulnerabilities found."""
+        mock_scanner = MagicMock()
+        mock_scanner.run_all_scans.return_value = {
+            "findings": {
+                "secrets": [],
+                "vulnerabilities": [{"severity": "HIGH", "package": "requests"}],
+            },
+            "summary": {"total_secrets": 0, "total_vulnerabilities": 1},
+        }
+        fake_module = self._make_scanner_module(mock_scanner)
+
+        with patch.dict("sys.modules", {"security_scanner": fake_module}):
+            passed, _report = verify.run_security_scan()
+
+        self.assertFalse(passed)
+
+    @patch("verify.PROJECT_ROOT", Path("/tmp/test_project"))
+    def test_run_security_scan_import_error(self):
+        """Test run_security_scan returns error info when import fails (line 218)."""
+        # Setting the module entry to None makes `from security_scanner import ...`
+        # raise ImportError inside run_security_scan.
+        with patch.dict("sys.modules", {"security_scanner": None}):
+            passed, report = verify.run_security_scan()
+
+        self.assertFalse(passed)
+        self.assertIn("error", report)
+        self.assertIn("Failed to import security scanner", report["error"])
+
+
+class TestMainSecurityHandling(unittest.TestCase):
+    """Tests for main function security scan handling (lines 298, 302-315, 329)."""
+
+    @patch("verify.check_tests")
+    @patch("verify.check_coverage")
+    @patch("verify.check_linting")
+    @patch("verify.check_type")
+    @patch("verify.run_security_scan")
+    def test_main_with_full_and_security_pass(
+        self,
+        mock_security,
+        mock_type,
+        mock_lint,
+        mock_cov,
+        mock_tests,
+    ):
+        """Test main with --full flag and security scan passing."""
+        mock_tests.return_value = (True, {"passed": True, "summary": "", "raw_output": ""})
+        mock_cov.return_value = (True, {"coverage_percentage": 90.0, "meets_threshold": True, "threshold": 80.0})
+        mock_lint.return_value = (True, {"passed": True, "issues": []})
+        mock_type.return_value = (True, {"passed": True, "issues": []})
+        mock_security.return_value = (True, {
+            "summary": {"total_secrets": 0, "total_vulnerabilities": 0}
+        })
+
+        with patch("sys.argv", ["verify.py", "--full"]):
+            exit_code = verify.main()
+            self.assertEqual(exit_code, 0)
+            mock_security.assert_called_once()
+
+    @patch("verify.check_tests")
+    @patch("verify.check_coverage")
+    @patch("verify.check_linting")
+    @patch("verify.check_type")
+    @patch("verify.run_security_scan")
+    def test_main_with_full_and_security_fail(
+        self,
+        mock_security,
+        mock_type,
+        mock_lint,
+        mock_cov,
+        mock_tests,
+    ):
+        """Test main with --full flag and security scan failing."""
+        mock_tests.return_value = (True, {"passed": True, "summary": "", "raw_output": ""})
+        mock_cov.return_value = (True, {"coverage_percentage": 90.0, "meets_threshold": True, "threshold": 80.0})
+        mock_lint.return_value = (True, {"passed": True, "issues": []})
+        mock_type.return_value = (True, {"passed": True, "issues": []})
+        mock_security.return_value = (False, {
+            "error": "Security scan failed"
+        })
+
+        with patch("sys.argv", ["verify.py", "--full"]):
+            exit_code = verify.main()
+            self.assertEqual(exit_code, 1)
+
+    @patch("verify.check_tests")
+    @patch("verify.check_coverage")
+    @patch("verify.check_linting")
+    @patch("verify.check_type")
+    def test_main_with_no_security_flag(
+        self,
+        mock_type,
+        mock_lint,
+        mock_cov,
+        mock_tests,
+    ):
+        """Test main with --no-security flag skips security scan."""
+        mock_tests.return_value = (True, {"passed": True, "summary": "", "raw_output": ""})
+        mock_cov.return_value = (True, {"coverage_percentage": 90.0, "meets_threshold": True, "threshold": 80.0})
+        mock_lint.return_value = (True, {"passed": True, "issues": []})
+        mock_type.return_value = (True, {"passed": True, "issues": []})
+
+        with patch("sys.argv", ["verify.py", "--no-security"]):
+            exit_code = verify.main()
+            self.assertEqual(exit_code, 0)
+
+    @patch("verify.check_tests")
+    @patch("verify.check_coverage")
+    @patch("verify.check_linting")
+    @patch("verify.check_type")
+    def test_main_security_skipped_by_default(
+        self,
+        mock_type,
+        mock_lint,
+        mock_cov,
+        mock_tests,
+    ):
+        """Test main skips security scan by default (line 317)."""
+        mock_tests.return_value = (True, {"passed": True, "summary": "", "raw_output": ""})
+        mock_cov.return_value = (True, {"coverage_percentage": 90.0, "meets_threshold": True, "threshold": 80.0})
+        mock_lint.return_value = (True, {"passed": True, "issues": []})
+        mock_type.return_value = (True, {"passed": True, "issues": []})
+
+        with patch("sys.argv", ["verify.py"]):
+            exit_code = verify.main()
+            self.assertEqual(exit_code, 0)
+
+    @patch("verify.check_tests")
+    @patch("verify.check_coverage")
+    @patch("verify.check_linting")
+    @patch("verify.check_type")
+    def test_main_with_no_type_flag(
+        self,
+        mock_type,
+        mock_lint,
+        mock_cov,
+        mock_tests,
+    ):
+        """Test main with --no-type flag skips type checking (line 298)."""
+        mock_tests.return_value = (True, {"passed": True, "summary": "", "raw_output": ""})
+        mock_cov.return_value = (True, {"coverage_percentage": 90.0, "meets_threshold": True, "threshold": 80.0})
+        mock_lint.return_value = (True, {"passed": True, "issues": []})
+
+        with patch("sys.argv", ["verify.py", "--no-type"]):
+            exit_code = verify.main()
+            self.assertEqual(exit_code, 0)
+            mock_type.assert_not_called()
+
+    @patch("verify.check_tests")
+    @patch("verify.check_coverage")
+    @patch("verify.check_linting")
+    @patch("verify.check_type")
+    def test_main_full_but_no_security(
+        self,
+        mock_type,
+        mock_lint,
+        mock_cov,
+        mock_tests,
+    ):
+        """Test main with --full but --no-security skips scan."""
+        mock_tests.return_value = (True, {"passed": True, "summary": "", "raw_output": ""})
+        mock_cov.return_value = (True, {"coverage_percentage": 90.0, "meets_threshold": True, "threshold": 80.0})
+        mock_lint.return_value = (True, {"passed": True, "issues": []})
+        mock_type.return_value = (True, {"passed": True, "issues": []})
+
+        with patch("sys.argv", ["verify.py", "--full", "--no-security"]):
+            exit_code = verify.main()
+            self.assertEqual(exit_code, 0)
 
 
 if __name__ == "__main__":
