@@ -10,6 +10,32 @@ from typing import Any
 from audit_utils import detect_encoding, get_debug_dir, make_file_logger, validate_json_file
 
 __version__ = "2.3.2"
+
+# Field length constants for validation
+MAX_FIELD_LENGTH = 256
+MAX_SHORT_FIELD_LENGTH = 64
+
+
+def validate_field_length(value: str, max_length: int = MAX_FIELD_LENGTH) -> bool:
+    """Validate that a field value does not exceed the maximum length.
+
+    Args:
+        value: The field value to validate.
+        max_length: Maximum allowed length (defaults to MAX_FIELD_LENGTH).
+
+    Returns:
+        True if value is within limits, False if it exceeds.
+    """
+    if not isinstance(value, str):
+        return True  # Non-string values handled elsewhere
+
+    if len(value) > max_length:
+        logging.getLogger(__name__).warning(
+            f"Field value exceeds maximum length of {max_length}: "
+            f"got {len(value)} characters"
+        )
+        return False
+    return True
 __changelog__ = """
 2.0.0:
 - Initial implementation for extracting audit files to JSON
@@ -184,6 +210,18 @@ def extract_to_json(audit_file: str, output_dir: str, config: dict, logger: logg
                 if desc_value is None or desc_value == "":
                     continue
             filtered_items.append(filtered_item)
+
+        # Validate field lengths after filtering
+        for filtered_item in filtered_items:
+            for field_name, field_value in filtered_item.items():
+                if isinstance(field_value, str):
+                    # Use shorter limit for certain fields, default for others
+                    max_len = (
+                        MAX_SHORT_FIELD_LENGTH
+                        if field_name in {"type", "cmd", "check_type", "check_id"}
+                        else MAX_FIELD_LENGTH
+                    )
+                    validate_field_length(field_value, max_length=max_len)
 
         # Write JSON output
         with open(json_output, "w", encoding="utf-8") as f:

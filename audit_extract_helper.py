@@ -254,17 +254,23 @@ def write_html(
             f.write('<meta charset="utf-8">\n')
             f.write("<title>Audit Data</title>\n")
             f.write("<style>\n")
-            f.write("table { border-collapse: collapse; width: 100%; }\n")
+            f.write("table { border-collapse: collapse; width: 100%; table-layout: fixed; }\n")
             f.write("th, td { border: 1px solid black; padding: 8px; text-align: left; }\n")
-            f.write("th { background-color: #f2f2f2; }\n")
+            f.write("th { background-color: #f2f2f2; font-family: Arial, sans-serif; }\n")
+            f.write("td { font-family: Arial, sans-serif; overflow-wrap: break-word; word-wrap: break-word; }\n")
+            f.write("tbody tr:nth-child(even) { background-color: #f9f9f9; }\n")
             f.write("</style>\n")
             f.write("</head>\n<body>\n")
             f.write("<h1>Audit Data</h1>\n")
             f.write("<table>\n")
-            f.write("<tr>\n")
-            for field in fields:
-                f.write(f"<th>{escape(field)}</th>\n")
-            f.write("</tr>\n")
+            if fields:
+                f.write("<thead>\n")
+                f.write("<tr>\n")
+                for field in fields:
+                    f.write(f'<th scope="col">{escape(field)}</th>\n')
+                f.write("</tr>\n")
+                f.write("</thead>\n")
+            f.write("<tbody>\n")
             for item in items:
                 f.write("<tr>\n")
                 for field in fields:
@@ -273,6 +279,7 @@ def write_html(
                     sanitized_value = sanitize_cell_value(str(value), field, html_file)
                     f.write(f"<td>{escape(sanitized_value)}</td>\n")
                 f.write("</tr>\n")
+            f.write("</tbody>\n")
             f.write("</table>\n")
             f.write("</body>\n</html>")
         logger.info(f"Generated HTML file: {html_file}")
