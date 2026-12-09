@@ -469,8 +469,6 @@ class TestHandlerErrorPaths(unittest.TestCase):
                 self.assertTrue(response["success"])
                 self.assertIn("data", response)
 
-
-
     @patch("server.create_server")
     @patch("server.Path.mkdir")
     def test_main_runs_server(self, mock_mkdir, mock_create_server):
@@ -480,6 +478,7 @@ class TestHandlerErrorPaths(unittest.TestCase):
         mock_server.serve_forever.side_effect = KeyboardInterrupt()
 
         import sys
+
         with patch.object(sys, "argv", ["server.py", "--host", "127.0.0.1", "--port", "8080"]):
             main()
 
@@ -497,6 +496,7 @@ class TestHandlerErrorPaths(unittest.TestCase):
         mock_server.serve_forever.side_effect = KeyboardInterrupt()
 
         import sys
+
         with patch.object(sys, "argv", ["server.py", "--host", "127.0.0.1", "--port", "8080"]):
             main()
 

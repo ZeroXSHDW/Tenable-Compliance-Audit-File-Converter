@@ -123,12 +123,14 @@ class SecurityScanHandler(BaseHTTPRequestHandler):
             cors_origin = config.allowed_origins[0] if config.allowed_origins else "*"
             self.send_header("Access-Control-Allow-Origin", cors_origin)
         self.end_headers()
-        response = json.dumps({
-            "success": False,
-            "error": "Rate limit exceeded",
-            "retry_after": 60,
-            "timestamp": datetime.now().isoformat()
-        }).encode("utf-8")
+        response = json.dumps(
+            {
+                "success": False,
+                "error": "Rate limit exceeded",
+                "retry_after": 60,
+                "timestamp": datetime.now().isoformat(),
+            }
+        ).encode("utf-8")
         self.wfile.write(response)
 
     def _send_cors_headers(self) -> None:

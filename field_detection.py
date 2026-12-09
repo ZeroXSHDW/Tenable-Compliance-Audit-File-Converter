@@ -79,9 +79,7 @@ def detect_all_fields(
                     fields = detect_fields(audit_file, logger)
                     all_fields.update(fields)
         else:
-            logger.warning(
-                "portal_audits directory not found, falling back to flat layout"
-            )
+            logger.warning("portal_audits directory not found, falling back to flat layout")
 
     # Flat layout: <audit_dir>/<platform>/*.audit
     platforms_root = audit_dir

@@ -521,15 +521,17 @@ class TestSecurityScannerErrorHandling(unittest.TestCase):
         # Create a mock subprocess result
         mock_result = MagicMock()
         mock_result.returncode = 0
-        mock_result.stdout = json.dumps([
-            {
-                "package_name": "requests",
-                "installed_version": "2.25.0",
-                "vulnerability_id": "CVE-2021-12345",
-                "severity": "HIGH",
-                "description": "Test vulnerability"
-            }
-        ])
+        mock_result.stdout = json.dumps(
+            [
+                {
+                    "package_name": "requests",
+                    "installed_version": "2.25.0",
+                    "vulnerability_id": "CVE-2021-12345",
+                    "severity": "HIGH",
+                    "description": "Test vulnerability",
+                }
+            ]
+        )
 
         with patch("subprocess.run", return_value=mock_result):
             findings = self.scanner.check_dependencies()
@@ -585,9 +587,19 @@ class TestSecurityScannerErrorHandling(unittest.TestCase):
         config_file.write_text(json.dumps({"api_key": "sk-test-key-12345"}))
 
         # Mock check_dependencies to return findings
-        with patch.object(self.scanner, "check_dependencies", return_value=[
-            {"package": "test", "version": "1.0", "vulnerability": "CVE-123", "severity": "HIGH", "description": "Test"}
-        ]):
+        with patch.object(
+            self.scanner,
+            "check_dependencies",
+            return_value=[
+                {
+                    "package": "test",
+                    "version": "1.0",
+                    "vulnerability": "CVE-123",
+                    "severity": "HIGH",
+                    "description": "Test",
+                }
+            ],
+        ):
             results = self.scanner.run_all_scans()
             self.assertIn("scan_time", results)
             self.assertIn("findings", results)
@@ -607,11 +619,14 @@ class TestSecurityScannerErrorHandling(unittest.TestCase):
 
     def test_main_function(self):
         """Test main function runs without error."""
-        with patch("sys.argv", ["security_scanner.py", "--json-only"]), \
-             patch.object(SecurityScanner, "run_all_scans"), \
-             patch.object(SecurityScanner, "generate_report") as mock_gen:
+        with (
+            patch("sys.argv", ["security_scanner.py", "--json-only"]),
+            patch.object(SecurityScanner, "run_all_scans"),
+            patch.object(SecurityScanner, "generate_report") as mock_gen,
+        ):
             mock_gen.return_value = "/tmp/report.json"
             from security_scanner import main
+
             with contextlib.suppress(SystemExit):
                 main()
 
@@ -634,9 +649,7 @@ class TestSecurityScannerErrorHandling(unittest.TestCase):
 
     def test_print_summary_with_secrets(self):
         """Test print_summary prints secrets findings."""
-        self.scanner.results["findings"]["secrets"] = [
-            {"file": "test.py", "line": 10, "pattern": "API Key"}
-        ]
+        self.scanner.results["findings"]["secrets"] = [{"file": "test.py", "line": 10, "pattern": "API Key"}]
         self.scanner.results["summary"]["total_secrets"] = 1
 
         # Should raise SystemExit with code 1 due to findings
@@ -657,9 +670,7 @@ class TestSecurityScannerErrorHandling(unittest.TestCase):
 
     def test_print_summary_with_dependency_issues(self):
         """Test print_summary prints dependency issues findings."""
-        self.scanner.results["findings"]["dependency_issues"] = [
-            {"file": "config.json", "issue": "API key in config"}
-        ]
+        self.scanner.results["findings"]["dependency_issues"] = [{"file": "config.json", "issue": "API key in config"}]
         self.scanner.results["summary"]["total_dependency_issues"] = 1
         # Set secrets and vulnerabilities to 0 so they don't print
         self.scanner.results["findings"]["secrets"] = []
@@ -671,24 +682,30 @@ class TestSecurityScannerErrorHandling(unittest.TestCase):
 
     def test_main_with_json_only(self):
         """Test main with --json-only flag."""
-        with patch("sys.argv", ["security_scanner.py", "--json-only"]), \
-             patch.object(SecurityScanner, "__init__", return_value=None), \
-             patch.object(SecurityScanner, "run_all_scans"), \
-             patch.object(SecurityScanner, "generate_report") as mock_gen:
+        with (
+            patch("sys.argv", ["security_scanner.py", "--json-only"]),
+            patch.object(SecurityScanner, "__init__", return_value=None),
+            patch.object(SecurityScanner, "run_all_scans"),
+            patch.object(SecurityScanner, "generate_report") as mock_gen,
+        ):
             mock_gen.return_value = "/tmp/report.json"
             from security_scanner import main
+
             with contextlib.suppress(SystemExit):
                 main()
 
     def test_main_without_json_only(self):
         """Test main without --json-only flag (calls print_summary)."""
-        with patch("sys.argv", ["security_scanner.py"]), \
-             patch.object(SecurityScanner, "__init__", return_value=None), \
-             patch.object(SecurityScanner, "run_all_scans"), \
-             patch.object(SecurityScanner, "print_summary"), \
-             patch.object(SecurityScanner, "generate_report") as mock_gen:
+        with (
+            patch("sys.argv", ["security_scanner.py"]),
+            patch.object(SecurityScanner, "__init__", return_value=None),
+            patch.object(SecurityScanner, "run_all_scans"),
+            patch.object(SecurityScanner, "print_summary"),
+            patch.object(SecurityScanner, "generate_report") as mock_gen,
+        ):
             mock_gen.return_value = "/tmp/report.json"
             from security_scanner import main
+
             with contextlib.suppress(SystemExit):
                 main()
 

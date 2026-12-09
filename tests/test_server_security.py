@@ -287,10 +287,7 @@ class TestCORSConfiguration(unittest.TestCase):
 
             handler._send_cors_headers()
 
-            self.assertEqual(
-                getattr(handler, "header_Access-Control-Allow-Origin"),
-                "http://configured-origin.com"
-            )
+            self.assertEqual(getattr(handler, "header_Access-Control-Allow-Origin"), "http://configured-origin.com")
 
         finally:
             if original:

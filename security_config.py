@@ -89,8 +89,7 @@ class RateLimiter:
         now = time.time()
         # Clean old requests outside the window
         self._requests[client_ip] = [
-            timestamp for timestamp in self._requests[client_ip]
-            if now - timestamp < self.window_seconds
+            timestamp for timestamp in self._requests[client_ip] if now - timestamp < self.window_seconds
         ]
 
         if len(self._requests[client_ip]) >= self.max_requests:
@@ -110,8 +109,7 @@ class RateLimiter:
         """
         now = time.time()
         recent_requests = [
-            timestamp for timestamp in self._requests[client_ip]
-            if now - timestamp < self.window_seconds
+            timestamp for timestamp in self._requests[client_ip] if now - timestamp < self.window_seconds
         ]
         return max(0, self.max_requests - len(recent_requests))
 
@@ -160,16 +158,9 @@ def load_security_config() -> SecurityConfig:
     rate_limit_max = int(os.environ.get("RATE_LIMIT_MAX", "100"))
     rate_limit_window = int(os.environ.get("RATE_LIMIT_WINDOW", "60"))
 
-    rate_limit = RateLimitConfig(
-        max_requests=rate_limit_max,
-        window_seconds=rate_limit_window
-    )
+    rate_limit = RateLimitConfig(max_requests=rate_limit_max, window_seconds=rate_limit_window)
 
-    return SecurityConfig(
-        allowed_origins=allowed_origins,
-        auth_token=auth_token,
-        rate_limit=rate_limit
-    )
+    return SecurityConfig(allowed_origins=allowed_origins, auth_token=auth_token, rate_limit=rate_limit)
 
 
 # Module-level singleton for convenience
@@ -199,8 +190,7 @@ def get_rate_limiter() -> RateLimiter:
     if _rate_limiter is None:
         config = get_config()
         _rate_limiter = RateLimiter(
-            max_requests=config.rate_limit.max_requests,
-            window_seconds=config.rate_limit.window_seconds
+            max_requests=config.rate_limit.max_requests, window_seconds=config.rate_limit.window_seconds
         )
     return _rate_limiter
 

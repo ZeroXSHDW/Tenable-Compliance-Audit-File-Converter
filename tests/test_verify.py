@@ -300,9 +300,7 @@ class TestMainSecurityHandling(unittest.TestCase):
         mock_cov.return_value = (True, {"coverage_percentage": 90.0, "meets_threshold": True, "threshold": 80.0})
         mock_lint.return_value = (True, {"passed": True, "issues": []})
         mock_type.return_value = (True, {"passed": True, "issues": []})
-        mock_security.return_value = (True, {
-            "summary": {"total_secrets": 0, "total_vulnerabilities": 0}
-        })
+        mock_security.return_value = (True, {"summary": {"total_secrets": 0, "total_vulnerabilities": 0}})
 
         with patch("sys.argv", ["verify.py", "--full"]):
             exit_code = verify.main()
@@ -327,9 +325,7 @@ class TestMainSecurityHandling(unittest.TestCase):
         mock_cov.return_value = (True, {"coverage_percentage": 90.0, "meets_threshold": True, "threshold": 80.0})
         mock_lint.return_value = (True, {"passed": True, "issues": []})
         mock_type.return_value = (True, {"passed": True, "issues": []})
-        mock_security.return_value = (False, {
-            "error": "Security scan failed"
-        })
+        mock_security.return_value = (False, {"error": "Security scan failed"})
 
         with patch("sys.argv", ["verify.py", "--full"]):
             exit_code = verify.main()
