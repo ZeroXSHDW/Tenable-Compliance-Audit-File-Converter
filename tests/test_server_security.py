@@ -33,7 +33,7 @@ class TestSecurityConfig(unittest.TestCase):
 
         self.assertEqual(config.allowed_origins, ["http://localhost:8080"])
         self.assertIsNone(config.auth_token)
-        self.assertEqual(config.rate_limit.max_requests, 100)
+        self.assertEqual(config.rate_limit.max_requests, 50)
         self.assertEqual(config.rate_limit.window_seconds, 60)
 
     def test_load_security_config_from_env_cors(self) -> None:
