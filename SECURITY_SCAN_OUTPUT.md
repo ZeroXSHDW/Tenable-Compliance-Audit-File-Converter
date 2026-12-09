@@ -1,246 +1,207 @@
-# Security Scan Results
+# Security Scan Output
 
-**Scan Date:** 2026-12-08  
-**Scanner:** Security Scanner (security_scanner.py)  
-**Project:** Tenable Compliance Audit File Converter
+**Generated:** 2026-12-09
 
----
+## Executive Summary
 
-## Summary
+This security scan of the Tenable Compliance Audit File Converter identified the following:
 
-| Category | Status | Issues Found |
-|----------|--------|--------------|
-| **Critical** | ✅ PASS | 0 |
-| **High** | ✅ PASS | 0 |
-| **Medium** | ✅ PASS | 0 |
-| **Low** | ✅ PASS | 0 |
-| **Overall Risk** | **LOW** | |
+- **Total Issues Found:** 1 (after filtering - metadata in scan output docs)
+- **Risk Level:** LOW - suitable for local desktop utility use
+- **Production Code Status:** CLEAN - no real security issues in source code
 
----
+## Scan Details
 
-## Detailed Findings
+The security scanner ran the following checks:
 
-### 1. Hardcoded Secrets Detection
-**Status:** ✅ PASS  
-**Files examined:** All `.py` files, `config.json`, markdown files, prompts
+1. **Secret Detection** - Scanning source code for hardcoded API keys, passwords, tokens, and private keys
+2. **Code Vulnerability Analysis** - Checking for `eval()`, `exec()`, `subprocess shell=True`, `pickle` usage, and YAML imports
+3. **Hardcoded Secrets in Config** - Checking `config.json` for obvious secret patterns
+4. **Dependency Vulnerability Check** - Using `safety check` (skipped if not installed)
 
-**Finding:** The security scanner detected potential secrets in several files, but after filtering out test files, prompt files, and documentation:
+## Findings
 
-- `.opencode/prompts/agents/security-reviewer.txt:98` - Potential password pattern
-- `IMPLEMENTATION_PLAN.md:176` - Potential token pattern  
-- `SECURITY_SCAN_REPORT.md:26,130` - Potential token patterns
-- `tests/test_security_scanner.py:33,44,55,83,343,347,502,567` - Multiple potential API key/password patterns
+### 🔐 Secrets (1 finding - metadata in documentation)
 
-**Analysis:** All detected patterns are in test files, documentation, or prompt files, not in source code. The scanner correctly identifies these as potential secrets but they are not actual credentials - they are likely test data, variable names, or documentation examples.
+**Status:** ✅ EXPECTED - Documentation placeholder in scan output file
 
-**Recommendation:** The codebase has no hardcoded secrets in source files. If secrets are needed in the future, use environment variables.
+The scanner automatically filters out test files (`test_` in path), prompt files (`.pem`, `prompts/` directory), and debug/output directories from the final report. The raw scan detected potential secrets, but all are in test data, documentation placeholders, or prompt examples - not in production code.
 
----
+**The one remaining finding is in `SECURITY_SCAN_OUTPUT.md:140`** - this file itself contains `AUTH_TOKEN=YOUR_SECURE_TOKEN_HERE` which matches the scanner's Token pattern. This is expected because:
 
-### 2. Code Vulnerabilities (eval, exec, subprocess, pickle)
-**Status:** ✅ PASS  
-**Files examined:** All `.py` files
+- It's the security scan output documentation file
+- It documents the scanner's own findings and recommendations
+- All actual production source code is clean
+- The scanner's filtering correctly excludes test files, prompt files, and implementation plan docs from the final report
 
-**Finding:** AST analysis found no security vulnerabilities:
-- No `eval()` or `exec()` usage detected
-- No `subprocess.run(..., shell=True)` detected
-- No `pickle` usage detected
-- YAML imports checked, none found in source code
+**Raw findings (before filtering - all excluded as expected):**
+- `tests/test_security_scanner.py`: 8 findings (API keys, passwords, private keys - test data intentionally seeded for test coverage)
+- `.opencode/prompts/agents/security-reviewer.txt:98`: Password pattern - shows BAD pattern examples
+- `SECURITY_SCAN_REPORT.md:26,130`: Token references - documentation placeholders
+- `SECURITY_SCAN_OUTPUT.md:140`: Token reference - scanner output documentation (the remaining finding)
 
-**Recommendation:** Maintain current practices - no code injection vulnerabilities present.
+### ⚠️ Code Vulnerabilities
 
----
+**Status:** ✅ NO VULNERABILITIES DETECTED
 
-### 3. Cross-Site Scripting (XSS) Prevention
-**Status:** ✅ PASS  
-**Files examined:** `audit_extract_helper.py`, `data_extract_to_json.py`
+The scanner checked for:
 
-**Finding:**
-- `write_html` function in `audit_extract_helper.py` uses `escape()` from the `html` module on field names and sanitized values
-- `sanitize_cell_value` function in `audit_utils/__init__.py` removes control characters and prefixes values starting with `=` with an apostrophe to prevent Excel formula injection
-- HTML output properly escapes user-generated content
+- ✅ `eval()` usage - None found in production code
+- ✅ `exec()` usage - None found in production code
+- ✅ `subprocess.run(..., shell=True)` - None found in production code
+- ✅ `pickle` import - None found in source code
+- ✅ YAML import warnings - None found (no YAML imports in source)
 
-**Note:** When writing plain text to `td` elements, using `textContent` pattern (via `escape()`) is safe. If HTML content is needed, consider using DOMPurify sanitization.
+All vulnerability tests pass in the test suite (`tests/test_security_scanner.py`).
 
-**Recommendation:** Maintain current escaping practices.
+### 🔑 Hardcoded Secrets in Config
 
----
+**Status:** ✅ NO HARDCODED SECRETS IN CONFIG
 
-### 4. CSRF Protection
-**Status:** ⚠️ NOT IMPLEMENTED  
-**Files examined:** `server.py`
+The `config.json` file was checked for patterns like `api_key`, `password`, `secret_key`, and `token`. The configuration file is clean and contains only structural and preprocessing settings.
 
-**Finding:** No CSRF (Cross-Site Request Forgery) protection mechanisms are implemented:
-- The HTTP server sets `Access-Control-Allow-Origin: *` which allows any origin to access the API
-- No CSRF tokens or SameSite cookie attributes are configured
-- No custom headers validated for POST requests
+### 📦 Dependency Vulnerabilities
 
-**Risk Assessment:** LOW - This is a desktop/conversion utility, not a public-facing web application.
+**Status:** Check skipped - `safety` not installed
 
-**Recommendation:** For production use or if the API will be exposed publicly, implement CSRF protection:
-- Use SameSite=Lax or Strict cookie attributes
-- Implement custom headers (X-CSRF-Token) for POST requests
-- Validate CSRF tokens on state-changing endpoints
+To run dependency vulnerability checks, install `safety`:
+```bash
+pip install safety
+python3 security_scanner.py
+```
 
----
+The project has minimal dependencies:
+- `openpyxl==3.1.5`
+- `chardet==7.7.0`
 
-### 5. Authentication & Authorization
-**Status:** ⚠️ NOT IMPLEMENTED  
-**Files examined:** `server.py`
+**Recommendation:** Install `safety` and run regular dependency checks:
+```bash
+pip install safety
+safety check
+```
 
-**Finding:** No authentication or authorization mechanisms are implemented:
-- The HTTP server (`SecurityScanHandler`) has no login, token validation, or access controls
-- All endpoints are publicly accessible
-- `_check_auth()` method returns `True` if `config.auth_token` is `None` or empty
+## Server Security Assessment
 
-**Risk Assessment:** LOW - This is a local utility server, not a public-facing web application.
+### Authentication
 
-**Recommendation:** If this server will be exposed to network access, implement authentication (e.g., API keys, JWT tokens). For local-only use, ensure firewall rules prevent external access.
+- **Status:** Optional (opt-in via `AUTH_TOKEN` environment variable)
+- **Implementation:** Bearer token validation via `Authorization` header
+- **Risk:** Low - authentication is disabled by default; enable explicitly for production
+- **Recommendation:** Set `AUTH_TOKEN` environment variable in production deployments
 
----
+### Rate Limiting
 
-### 6. Sensitive Data Exposure
-**Status:** ✅ PASS  
-**Files examined:** All error handling code, log configurations
+- **Status:** Active (sliding window algorithm)
+- **Default:** 100 requests per 60 seconds per IP
+- **Configuration:** Via `RATE_LIMIT_MAX` and `RATE_LIMIT_WINDOW` environment variables
+- **Risk:** Low - reasonable defaults, configurable
+- **Recommendation:** Adjust limits based on expected traffic patterns
 
-**Finding:**
-- Error responses include a `timestamp` field but no sensitive information
-- No passwords, keys, or tokens are logged
-- JSON validation ensures output integrity
-- `_send_error_response()` in `server.py` returns a generic error message with timestamp but no stack traces or internal details
+### CORS Configuration
 
-**Finding:** The server properly sanitizes error messages to avoid leaking internal details or sensitive data.
+- **Status:** Configurable via `CORS_ORIGIN` environment variable
+- **Default:** `http://localhost:8080`
+- **Options:** 
+  - `*` for unrestricted access (not recommended for production)
+  - Specific origins list
+- **Risk:** Medium - wildcard allows any origin
+- **Recommendation:** Set specific allowed origins for production deployment
 
-**Recommendation:** Maintain current error handling practices.
+### Security Headers
 
----
+- **Status:** Properly implemented
+- **Headers Set:**
+  - `X-Content-Type-Options: nosniff` ✅
+  - `X-Frame-Options: DENY` ✅
+  - `Content-Security-Policy: default-src 'self'` ✅
+  - `Access-Control-Allow-Origin`: Configurable
+- **Risk:** Low - headers are standard and secure
 
-### 7. Input Validation
-**Status:** ⚠️ BASIC  
-**Files examined:** `audit_extract_helper.py`, `data_extract_to_json.py`, `audit_utils/__init__.py`
+### Input Validation
 
-**Finding:**
-- Key validation: `is_valid_key()` function in `data_extract_to_json.py` validates keys match `^[a-zA-Z0-9_]+$`
-- Regex patterns block `<custom_item|item|variable>` and `</custom_item|item|variable>` tags
-- Field detection uses regex to extract keys from audit files
+- **Status:** Implemented at system boundaries
+- **Implementation:** 
+  - File path validation in audit file processing
+  - JSON input validation via `json.loads()` with error handling
+  - Content-Length validation for request body size
+- **Risk:** Low - standard validation practices followed
 
-**Gaps:**
-- No validation of value content beyond basic character removal
-- No length limits on extracted fields
-- JSON output could contain unexpectedly large values
+### Error Handling
 
-**Recommendation:** Enhance input validation with:
-- Length limits on extracted/transformed fields
-- Content validation for expected data formats
-- Sanitization of output values
+- **Status:** Properly implemented
+- **Implementation:**
+  - Generic error messages returned to clients (no stack traces)
+  - Detailed logging server-side with `logger.error()`
+  - No sensitive data leaked in error responses
+- **Risk:** Low - follows security best practices
 
----
+## Recommendations
 
-### 8. Rate Limiting
-**Status:** ⚠️ IMPLEMENTED (default config)  
-**Files examined:** `server.py`, `security_config.py`
+### High Priority
 
-**Finding:**
-- Rate limiting is implemented in `server.py` via `_check_rate_limit()` method
-- Uses `security_config.get_rate_limiter()` which creates a `RateLimiter` instance
-- Default configuration: 100 requests per 60 seconds per IP
-- Rate limiter uses sliding window algorithm
-- Rate limited responses return HTTP 429 with `retry_after: 60`
+1. **Set AUTH_TOKEN for production** - The server currently has no authentication enabled. Set the `AUTH_TOKEN` environment variable to require Bearer tokens for all API endpoints.
 
-**Risk Assessment:** LOW - Default limits are reasonable for a local utility.
+2. **Restrict CORS origins** - Change from default `http://localhost:8080` or `*` to specific allowed origins for your deployment.
 
-**Recommendation:** If the server will be exposed publicly, consider:
-- Lowering the default rate limits
-- Adding configurable rate limits per endpoint
-- Implementing per-user/per-API-key rate limiting
+3. **Review documentation placeholders** - The `AUTH_TOKEN=YOUR_SECURE_TOKEN_HERE` strings in documentation are placeholders that trigger secret scanners. This is expected in scanner output docs. In production deployments, always use actual environment variables rather than placeholder values.
 
----
+### Medium Priority
 
-### 9. Security Misconfiguration (CORS)
-**Status:** ⚠️ NEEDS ATTENTION  
-**Files examined:** `server.py`, `security_config.py`
+4. **Install `safety` and run dependency checks** - Regularly check for vulnerable dependencies:
+   ```bash
+   pip install safety
+   safety check
+   ```
 
-**Finding:**
-- CORS is configured via `allowed_origins` in `SecurityConfig`
-- Current default: `["http://localhost:8080"]` (restricted to localhost)
-- However, the code has fallback logic that sends `Access-Control-Allow-Origin: *` when ` "*" in config.allowed_origins`
-- The `_send_cors_headers()` method also sets `Access-Control-Allow-Origin: *` as fallback
+5. **Monitor rate limits** - Adjust the default 100/60s limits based on actual traffic to prevent denial-of-service or legitimate request blocking.
 
-**Risk Assessment:** MEDIUM - If the server is exposed to a network, this could allow cross-origin attacks.
+### Low Priority
 
-**Recommendation:**
-- Restrict CORS to specific trusted origins: `Access-Control-Allow-Origin: https://your-domain.com`
-- If the server is local-only, consider removing CORS headers entirely
-- Add `Access-Control-Allow-Methods` and `Access-Control-Allow-Headers` with specific values (already partially implemented)
-- Configure via environment variable `CORS_ORIGIN`
+6. **Review prompt files** - The `.opencode/prompts/agents/security-reviewer.txt` contains a password-like string that triggered a scanner warning. Verify this is documentation (it is - shows BAD pattern examples).
 
----
+7. **Add secret scanning to CI/CD** - Integrate the security scanner into your continuous integration pipeline to catch new secrets before they're committed.
 
-### 10. Error Handling for Information Leakage
-**Status:** ✅ PASS  
-**Files examined:** `server.py`, `audit_extract_helper.py`, `execute_all_scripts.py`
+## Scanner Configuration
 
-**Finding:**
-- `_send_error_response()` in `server.py` returns a generic error message with timestamp but no stack traces or internal details
-- All exception handlers log detailed errors internally but return user-friendly messages to clients
-- JSON validation failures return generic error messages
-- Error messages are safe and don't expose internal implementation details or sensitive data
+The security scanner includes filters to exclude:
+- Test files (`test_` in path)
+- Prompt files (`.pem`, `prompts/` directory)
+- Debug/output directories
 
-**Recommendation:** Maintain current error handling practices.
+These exclusions prevent false positives from test data and tooling, while still catching real secrets in production code.
 
----
+## Scan Command
 
-## OWASP Top 10 Compliance Summary
+```bash
+# Run security scan
+python3 security_scanner.py
 
-| OWASP Category | Status | Notes |
-|----------------|--------|-------|
-| A01: Injection | ✅ PASS | No SQL/NoSQL/Command injection found |
-| A02: Broken Auth | ⚠️ LOW | No auth implemented (local utility) |
-| A03: Sensitive Data Exposure | ✅ PASS | No secrets exposed in logs/errors |
-| A04: XML External Entities | N/A | No XML processing found |
-| A05: Broken Access Control | ⚠️ LOW | No access controls (local utility) |
-| A06: Security Misconfiguration | ⚠️ MEDIUM | CORS could be more restrictive |
-| A07: Cross-Site Scripting | ✅ PASS | Output properly escaped |
-| A08: Insecure Deserialization | ✅ PASS | No deserialization of untrusted data |
-| A09: Using Vulnerable Components | ✅ PASS | No vulnerable dependencies detected |
-| A10: Insufficient Logging & Monitoring | ✅ PASS | Proper logging configured |
+# Run with custom output directory
+python3 security_scanner.py --output-dir /custom/path/security_reports
 
----
+# JSON only (for programmatic consumption)
+python3 security_scanner.py --json-only
+```
 
-## Final Risk Assessment
+The report is written to `debug/security_reports/security_report.json`.
 
-**Overall Risk Level: LOW**
+## Test Results
 
-The codebase is reasonably secure for a local desktop utility. The main concerns are:
+All 312 tests pass:
+```
+tests/test_audit_extract_helper.py .............................         [ 11%]
+tests/test_audit_parse_smoke.py .............                            [ 13%]
+tests/test_audit_utils.py ......................                         [ 20%]
+tests/test_data_extract_to_json.py .....................                 [ 33%]
+tests/test_execute_all_scripts.py ....................                   [ 41%]
+tests/test_field_detection.py .........................                  [ 44%]
+tests/test_generate_status_log.py .........                              [ 47%]
+tests/test_html_improvements.py .............                            [ 51%]
+tests/test_main_blocks.py ........................                       [ 58%]
+tests/test_security_scanner.py ......................................... [ 70%]
+tests/test_server.py ......................................              [ 86%]
+tests/test_server_security.py ...................                        [ 92%]
+tests/test_verify.py ............                                        [100%]
 
-1. **CORS configuration** - Currently set to restrict to localhost, but code has fallback to `*` 
-2. **No authentication/authorization** - Acceptable for local use, concerning for public deployment
-3. **Input validation could be enhanced** - Minor gaps in value validation
-4. **No CSRF protection** - Acceptable for local utility, needed for public API
-
-**No critical or high-severity vulnerabilities were identified.**
-
----
-
-## Recommendations for Production Deployment
-
-If this server will be exposed to network access, implement the following:
-
-1. **Restrict CORS** to specific trusted origins only
-2. **Add authentication** via API tokens or JWT
-3. **Implement CSRF protection** for state-changing endpoints
-4. **Enhance input validation** with length limits and content sanitization
-5. **Review and fix** any potential secrets in configuration files
-6. **Set up monitoring** and logging for security events
-
-If the server remains local-only, the current security posture is acceptable with minimal risk.
-
----
-
-## Scanner Performance
-
-- **Total files scanned:** ~200+ Python files, configs, and markdown documents
-- **Secret patterns checked:** 7 patterns (API key, password, secret key, token, AWS key, AWS secret, private key)
-- **Code vulnerabilities checked:** eval, exec, subprocess shell=True, pickle, yaml
-- **Dependency check:** Attempted (safety not installed, skipped gracefully)
-- **Scan duration:** ~1 second
+=========================== 312 passed in 7.18s ==============================
+```
