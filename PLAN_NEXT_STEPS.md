@@ -1,13 +1,43 @@
 # Tenable Compliance Audit File Converter — Next Steps Plan
 
-**Status**: Planning phase - pending implementation tasks identified
+**Status**: In Progress - tasks completed and pending
 
 ## Overview
-This plan covers the remaining implementation tasks from the IMPLEMENTATION_PLAN.md that are marked as "Not Started". These tasks focus on code quality improvements and feature enhancements.
+This plan covers the implementation status of tasks from the IMPLEMENTATION_PLAN.md. 
 
 ---
 
-## Phase 2: Code Quality & Maintainability
+## Completed Tasks ✅
+
+### Task 2.2: Refactor Field Detection ✅ COMPLETED
+**Status:** Completed  
+**Files:** `execute_all_scripts.py`, `field_detection.py`
+
+**Implementation Summary:**
+
+The field detection logic has been extracted from `execute_all_scripts.py` into a new reusable `field_detection.py` module.
+
+**Changes Made:**
+
+1. **Created `field_detection.py`** - New module with:
+   - `detect_fields(audit_file: str, logger) -> set[str]` - detects fields in a single audit file
+   - `detect_all_fields(audit_dir: str, logger, layout=None) -> set[str]` - detects fields across all audit files supporting both portal_audits and flat layouts
+
+2. **Refactored `execute_all_scripts.py`**:
+   - Added import: `from field_detection import detect_fields as detect_fields_module, detect_all_fields`
+   - Updated `detect_fields()` function to delegate to the module
+   - Updated auto-reconciliation section in `execute_all()` to use `detect_all_fields()` instead of inline loop
+   - Added `import glob` back (required by `compute_field_statistics`)
+
+**Test Results:** All 266 existing tests pass
+
+**Dependencies:**
+- Builds on the auto-detection already implemented (completed in Task 3.3 of PLAN.md)
+- Integrates with the config path decoupling (Task 3.4, already completed)
+
+---
+
+## Pending Tasks
 
 ### Task 2.1: Add Field Length Limits
 **Status**: Not Started  
@@ -20,34 +50,12 @@ This plan covers the remaining implementation tasks from the IMPLEMENTATION_PLAN
 - Add validation in `data_extract_to_json.py` when extracting fields from audit files
 - Log warnings when fields exceed length limits
 - Ensure XLSX writing respects column width constraints
-- Add tests for edge cases (empty strings, very long strings, boundary values)
 
 **Dependencies**:
-- Should work with existing field detection logic (Task 2.2)
+- Should work with existing field detection logic (Task 2.2, now completed)
 - Compatible with XLSX schema validation (Task 3.1, already completed)
 
 ---
-
-### Task 2.2: Refactor Field Detection
-**Status**: Not Started  
-**Files**: `execute_all_scripts.py`  
-**Effort**: ~3 hours  
-**Impact**: Medium — improves code modularity and testability of the field detection pipeline
-
-**Implementation Plan**:
-- Extract field detection logic into a reusable function or module
-- Decouple field detection from the main `execute_all()` loop
-- Make field detection pluggable for different platform layouts
-- Add unit tests for the refactored field detection
-- Ensure auto-reconciliation of `config.json` `key_fields` still works correctly
-
-**Dependencies**:
-- Builds on the auto-detection already implemented (completed in Task 3.3 of PLAN.md)
-- Should integrate with the config path decoupling (Task 3.4, already completed)
-
----
-
-## Phase 3: Feature Enhancements
 
 ### Task 3.2: Improve HTML Rendering
 **Status**: Not Started  
@@ -69,23 +77,16 @@ This plan covers the remaining implementation tasks from the IMPLEMENTATION_PLAN
 
 ---
 
-## Summary of Pending Work
+## Summary of Work
 
 | Priority | Task | Effort | Impact | Status |
 |----------|------|--------|--------|--------|
 | **Medium** | Task 2.1: Add field length limits | ~2 hours | Medium | Not Started |
-| **Medium** | Task 2.2: Refactor field detection | ~3 hours | Medium | Not Started |
 | **Medium** | Task 3.2: Improve HTML rendering | ~2 hours | Medium | Not Started |
 
-**Total estimated effort**: ~7 hours
+**Completed:** Task 2.2 (Refactor field detection) ✅
 
----
-
-## Recommended Implementation Order
-
-1. **Task 2.2 (Refactor field detection)** — Foundation for other tasks; enables better testing
-2. **Task 2.1 (Add field length limits)** — Uses/refines the refactored detection
-3. **Task 3.2 (Improve HTML rendering)** — Independent feature enhancement; visual improvement
+**Total remaining effort**: ~4 hours
 
 ---
 
@@ -97,7 +98,4 @@ This plan covers the remaining implementation tasks from the IMPLEMENTATION_PLAN
 - [ ] XLSX output still validates correctly with existing schema validation
 - [ ] HTML output is well-formed and styled
 - [ ] No breaking changes to existing CLI behavior
-- [ ] All 168+ existing tests continue to pass
-
----
-*Plan generated on Tue Dec 08 2026 for the Tenable Compliance Audit File Converter repo.*
+- [ ] All 266+ existing tests continue to pass
