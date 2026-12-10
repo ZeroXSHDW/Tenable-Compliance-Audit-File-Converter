@@ -11,7 +11,7 @@ from audit_utils import detect_encoding, get_debug_dir, make_file_logger, valida
 
 __version__ = "2.3.2"
 
-# Field length constants for validation
+# Field length constants for validation and truncation
 MAX_FIELD_LENGTH = 256
 MAX_SHORT_FIELD_LENGTH = 64
 
@@ -36,6 +36,31 @@ def validate_field_length(value: str, max_length: int = MAX_FIELD_LENGTH) -> boo
         )
         return False
     return True
+
+
+def truncate_field_length(value: str, max_length: int) -> str:
+    """Truncate a field value to the maximum length, appending '...' if truncated.
+
+    Args:
+        value: The field value to truncate.
+        max_length: Maximum allowed length (the '...' is included in this count).
+
+    Returns:
+        The truncated value. If the value was longer than max_length, returns
+        the value truncated to max_length - 3 characters with '...' appended.
+        Otherwise, returns the original value unchanged.
+    """
+    if not isinstance(value, str):
+        return value
+    if len(value) > max_length:
+        # Truncate to max_length - 3 characters and append '...'
+        # (3 chars for "...")
+        truncated = value[: max_length - 3] + "..."
+        logging.getLogger(__name__).info(
+            f"Field value truncated from {len(value)} to {max_length - 3} characters"
+        )
+        return truncated
+    return value
 __changelog__ = """
 2.0.0:
 - Initial implementation for extracting audit files to JSON

@@ -272,7 +272,7 @@ class TestWriteHtmlImprovements(unittest.TestCase):
 
             # Basic structure checks
             self.assertTrue(content.startswith("<!DOCTYPE html>"))
-            self.assertIn("<html>", content)
+            self.assertIn("<html", content)  # May have attributes like lang="en"
             self.assertIn("</html>", content)
             self.assertIn("<head>", content)
             self.assertIn("</head>", content)
@@ -327,6 +327,169 @@ class TestWriteHtmlImprovements(unittest.TestCase):
 
             self.assertIn('<meta charset="utf-8">', content)
             self.assertIn("Vérification café - résumé", content)
+
+    def test_write_html_has_viewport_meta(self) -> None:
+        """Test that HTML includes viewport meta for mobile responsiveness."""
+        from audit_extract_helper import write_html
+
+        with tempfile.TemporaryDirectory() as tmp:
+            html_path = Path(tmp) / "test.html"
+            fields = ["description"]
+            items = [{"description": "Test"}]
+            config = {}
+
+            write_html(str(html_path), fields, items, config, self.logger)
+
+            with open(html_path, encoding="utf-8") as f:
+                content = f.read()
+
+            self.assertIn('<meta name="viewport"', content)
+            self.assertIn("width=device-width", content)
+
+    def test_write_html_handles_very_long_values(self) -> None:
+        """Test that very long cell values are handled gracefully."""
+        from audit_extract_helper import write_html
+
+        with tempfile.TemporaryDirectory() as tmp:
+            html_path = Path(tmp) / "test.html"
+            fields = ["description"]
+            long_value = "x" * 10000  # Very long value
+            items = [{"description": long_value}]
+            config = {}
+
+            write_html(str(html_path), fields, items, config, self.logger)
+
+            with open(html_path, encoding="utf-8") as f:
+                content = f.read()
+
+            # Should not crash, and content should be present
+            self.assertIn("<table>", content)
+
+    def test_write_html_handles_special_unicode(self) -> None:
+        """Test that special Unicode characters are handled correctly."""
+        from audit_extract_helper import write_html
+
+        with tempfile.TemporaryDirectory() as tmp:
+            html_path = Path(tmp) / "test.html"
+            fields = ["description"]
+            items = [
+                {"description": "Emoji: 🎉 🚀 ✨"},
+                # RUF001: Unicode characters intentionally used for testing
+                {"description": "Unicode: α β γ δ"},  # noqa: RUF001
+                {"description": "Math: ∑ ∫ ∞ ≈"},
+            ]
+            config = {}
+
+            write_html(str(html_path), fields, items, config, self.logger)
+
+            with open(html_path, encoding="utf-8") as f:
+                content = f.read()
+
+            # Emojis should be preserved
+            self.assertIn("🎉", content)
+            self.assertIn("🚀", content)
+
+    def test_write_html_handles_empty_string_values(self) -> None:
+        """Test that empty string values are handled correctly."""
+        from audit_extract_helper import write_html
+
+        with tempfile.TemporaryDirectory() as tmp:
+            html_path = Path(tmp) / "test.html"
+            fields = ["description", "type", "value"]
+            items = [
+                {"description": "", "type": "TEST", "value": "val"},  # Empty description
+                {"description": "Item", "type": "", "value": "val"},  # Empty type
+            ]
+            config = {}
+
+            write_html(str(html_path), fields, items, config, self.logger)
+
+            with open(html_path, encoding="utf-8") as f:
+                content = f.read()
+
+            # Should have both rows
+            rows = content.count("<tr>")
+            self.assertEqual(rows, 3)  # 1 header + 2 data rows
+
+    def test_write_html_has_hover_effect(self) -> None:
+        """Test that CSS includes hover effect for row selection."""
+        from audit_extract_helper import write_html
+
+        with tempfile.TemporaryDirectory() as tmp:
+            html_path = Path(tmp) / "test.html"
+            fields = ["description"]
+            items = [{"description": "Test"}]
+            config = {}
+
+            write_html(str(html_path), fields, items, config, self.logger)
+
+            with open(html_path, encoding="utf-8") as f:
+                content = f.read()
+
+            self.assertIn(":hover", content)
+
+    def test_write_html_has_sticky_columns(self) -> None:
+        """Test that CSS includes sticky first column for better UX."""
+        from audit_extract_helper import write_html
+
+        with tempfile.TemporaryDirectory() as tmp:
+            html_path = Path(tmp) / "test.html"
+            fields = ["description", "type", "value"]
+            items = [{"description": "Item 1", "type": "TYPE1", "value": "val1"}]
+            config = {}
+
+            write_html(str(html_path), fields, items, config, self.logger)
+
+            with open(html_path, encoding="utf-8") as f:
+                content = f.read()
+
+            self.assertIn("position: sticky", content)
+
+
+class TestWriteHtmlResponsiveFeatures(unittest.TestCase):
+    """Tests for HTML responsive features."""
+
+    def setUp(self):
+        """Set up test fixtures."""
+        self.logger = logging.getLogger("test_responsive")
+        self.logger.addHandler(logging.NullHandler())
+
+    def test_write_html_has_table_container(self) -> None:
+        """Test that HTML has a container div for horizontal scroll."""
+        from audit_extract_helper import write_html
+
+        with tempfile.TemporaryDirectory() as tmp:
+            html_path = Path(tmp) / "test.html"
+            fields = ["description", "type", "value", "col4", "col5", "col6", "col7", "col8"]
+            items = [{"description": "Item 1", "type": "TYPE1", "value": "val1",
+                      "col4": "v4", "col5": "v5", "col6": "v6", "col7": "v7", "col8": "v8"}]
+            config = {}
+
+            write_html(str(html_path), fields, items, config, self.logger)
+
+            with open(html_path, encoding="utf-8") as f:
+                content = f.read()
+
+            self.assertIn('class="table-container"', content)
+            self.assertIn("overflow-x: auto", content)
+
+    def test_write_html_has_media_queries(self) -> None:
+        """Test that CSS includes media queries for different screen sizes."""
+        from audit_extract_helper import write_html
+
+        with tempfile.TemporaryDirectory() as tmp:
+            html_path = Path(tmp) / "test.html"
+            fields = ["description"]
+            items = [{"description": "Test"}]
+            config = {}
+
+            write_html(str(html_path), fields, items, config, self.logger)
+
+            with open(html_path, encoding="utf-8") as f:
+                content = f.read()
+
+            self.assertIn("@media (max-width: 768px)", content)
+            self.assertIn("@media (max-width: 480px)", content)
 
 
 if __name__ == "__main__":
