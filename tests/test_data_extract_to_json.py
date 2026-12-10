@@ -581,10 +581,54 @@ class TestValidateFieldLength(unittest.TestCase):
         # At MAX_SHORT_FIELD_LENGTH should return True
         self.assertTrue(validate_field_length("a" * 64))
 
-        # One over MAX_FIELD_LENGTH should return False
-        long_value = "a" * 257
+    def test_validate_field_length_exceeds_max(self) -> None:
+        """Test validate_field_length with value exceeding MAX_FIELD_LENGTH."""
+        from data_extract_to_json import MAX_FIELD_LENGTH, validate_field_length
+
+        # Create a value that exceeds the limit
+        long_value = "a" * (MAX_FIELD_LENGTH + 1)
+
+        with self.assertLogs("data_extract_to_json", level="WARNING") as cm:
+            result = validate_field_length(long_value)
+
+        self.assertFalse(result)
+        self.assertTrue(any("exceeds maximum" in msg.lower() for msg in cm.output))
+
+    def test_validate_field_length_with_custom_max(self) -> None:
+        """Test validate_field_length with custom max_length parameter."""
+        from data_extract_to_json import validate_field_length
+
+        custom_limit = 100
+        short_value = "a" * 50
+        long_value = "a" * 150
+
+        self.assertTrue(validate_field_length(short_value, max_length=custom_limit))
+
         with self.assertLogs("data_extract_to_json", level="WARNING"):
-            self.assertFalse(validate_field_length(long_value))
+            result = validate_field_length(long_value, max_length=custom_limit)
+
+        self.assertFalse(result)
+
+    def test_validate_field_length_empty_string(self) -> None:
+        """Test validate_field_length with empty string."""
+        from data_extract_to_json import validate_field_length
+
+        # Empty string should be valid (within limits)
+        self.assertTrue(validate_field_length(""))
+
+    def test_validate_field_length_exact_boundary(self) -> None:
+        """Test validate_field_length at exact boundary values."""
+        from data_extract_to_json import MAX_FIELD_LENGTH, validate_field_length
+
+        # Exactly at MAX_FIELD_LENGTH - should pass
+        value_at_limit = "x" * MAX_FIELD_LENGTH
+        self.assertTrue(validate_field_length(value_at_limit))
+
+        # One character over MAX_FIELD_LENGTH - should fail
+        value_over_limit = "x" * (MAX_FIELD_LENGTH + 1)
+        with self.assertLogs("data_extract_to_json", level="WARNING"):
+            result = validate_field_length(value_over_limit)
+        self.assertFalse(result)
 
 
 class TestTruncateFieldLength(unittest.TestCase):
@@ -669,65 +713,6 @@ class TestTruncateFieldLength(unittest.TestCase):
         self.assertEqual(truncate_field_length(123, 100), 123)
         self.assertEqual(truncate_field_length(None, 100), None)  # type: ignore
         self.assertEqual(truncate_field_length(["list"], 100), ["list"])
-
-
-    def test_validate_field_length_within_limits(self) -> None:
-        """Test validate_field_length with value within limits."""
-        from data_extract_to_json import validate_field_length
-
-        # Should return True for short values
-        self.assertTrue(validate_field_length("short value"))
-        self.assertTrue(validate_field_length("a" * 256))  # Exactly at MAX_FIELD_LENGTH
-        self.assertTrue(validate_field_length("a" * 64))   # At MAX_SHORT_FIELD_LENGTH
-
-    def test_validate_field_length_exceeds_max(self) -> None:
-        """Test validate_field_length with value exceeding MAX_FIELD_LENGTH."""
-        from data_extract_to_json import MAX_FIELD_LENGTH, validate_field_length
-
-        # Create a value that exceeds the limit
-        long_value = "a" * (MAX_FIELD_LENGTH + 1)
-
-        with self.assertLogs("data_extract_to_json", level="WARNING") as cm:
-            result = validate_field_length(long_value)
-
-        self.assertFalse(result)
-        self.assertTrue(any("exceeds maximum" in msg.lower() for msg in cm.output))
-
-    def test_validate_field_length_with_custom_max(self) -> None:
-        """Test validate_field_length with custom max_length parameter."""
-        from data_extract_to_json import validate_field_length
-
-        custom_limit = 100
-        short_value = "a" * 50
-        long_value = "a" * 150
-
-        self.assertTrue(validate_field_length(short_value, max_length=custom_limit))
-
-        with self.assertLogs("data_extract_to_json", level="WARNING"):
-            result = validate_field_length(long_value, max_length=custom_limit)
-
-        self.assertFalse(result)
-
-    def test_validate_field_length_empty_string(self) -> None:
-        """Test validate_field_length with empty string."""
-        from data_extract_to_json import validate_field_length
-
-        # Empty string should be valid (within limits)
-        self.assertTrue(validate_field_length(""))
-
-    def test_validate_field_length_exact_boundary(self) -> None:
-        """Test validate_field_length at exact boundary values."""
-        from data_extract_to_json import MAX_FIELD_LENGTH, validate_field_length
-
-        # Exactly at MAX_FIELD_LENGTH - should pass
-        value_at_limit = "x" * MAX_FIELD_LENGTH
-        self.assertTrue(validate_field_length(value_at_limit))
-
-        # One character over MAX_FIELD_LENGTH - should fail
-        value_over_limit = "x" * (MAX_FIELD_LENGTH + 1)
-        with self.assertLogs("data_extract_to_json", level="WARNING"):
-            result = validate_field_length(value_over_limit)
-        self.assertFalse(result)
 
 
 class TestFieldLengthIntegration(unittest.TestCase):
