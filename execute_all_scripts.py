@@ -16,8 +16,7 @@ from audit_utils import (
     verify_config_unchanged,
 )
 from data_extract_to_json import extract_to_json
-from field_detection import detect_all_fields
-from field_detection import detect_fields as detect_fields_module
+from field_detection import detect_all_fields, detect_fields
 from generate_status_log import generate_status
 
 __version__ = "2.3.2"
@@ -143,7 +142,8 @@ def detect_fields(audit_file: str, logger: logging.Logger) -> set[str]:
     The primary field detection logic has been moved to
     :mod:`field_detection` module.
     """
-    return detect_fields_module(audit_file, logger)
+    from field_detection import detect_fields as _detect_fields
+    return _detect_fields(audit_file, logger)
 
 
 def update_config_fields(
