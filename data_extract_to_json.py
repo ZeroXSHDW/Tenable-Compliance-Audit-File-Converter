@@ -63,7 +63,7 @@ def validate_value_content(value: str) -> bool:
 
     # Check for control characters (except common whitespace)
     # \t, \n, \r are allowed as they're common in formatted text
-    for i, char in enumerate(value):
+    for _i, char in enumerate(value):
         if ord(char) < 32 and char not in ("\t", "\n", "\r"):
             logging.getLogger(__name__).warning(
                 f"Field value contains control character '{char}' (ord={ord(char)})"
