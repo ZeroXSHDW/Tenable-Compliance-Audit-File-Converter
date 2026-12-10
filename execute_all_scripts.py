@@ -16,7 +16,7 @@ from audit_utils import (
     verify_config_unchanged,
 )
 from data_extract_to_json import extract_to_json
-from field_detection import detect_all_fields, detect_fields
+from field_detection import detect_all_fields
 from generate_status_log import generate_status
 
 __version__ = "2.3.2"
