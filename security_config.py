@@ -32,7 +32,7 @@ class RateLimitConfig:
         window_seconds: Time window in seconds for rate limiting.
     """
 
-    max_requests: int = 100
+    max_requests: int = 50
     window_seconds: int = 60
 
 
@@ -137,7 +137,7 @@ def load_security_config() -> SecurityConfig:
                      Default: "http://localhost:8080"
                      Warning: Do not use "*" in production - it creates security risks.
         AUTH_TOKEN: Optional authentication token. If empty, no auth required.
-        RATE_LIMIT_MAX: Maximum requests per window. Default: 100
+        RATE_LIMIT_MAX: Maximum requests per window. Default: 50
         RATE_LIMIT_WINDOW: Rate limit window in seconds. Default: 60
 
     Returns:
@@ -154,8 +154,8 @@ def load_security_config() -> SecurityConfig:
     auth_token = os.environ.get("AUTH_TOKEN")
 
     # Parse rate limit settings
-    rate_limit_max = int(os.environ.get("RATE_LIMIT_MAX", "50"))
-    rate_limit_window = int(os.environ.get("RATE_LIMIT_WINDOW", "60"))
+    rate_limit_max = int(os.environ.get("RATE_LIMIT_MAX", str(RateLimitConfig.max_requests)))
+    rate_limit_window = int(os.environ.get("RATE_LIMIT_WINDOW", str(RateLimitConfig.window_seconds)))
 
     rate_limit = RateLimitConfig(max_requests=rate_limit_max, window_seconds=rate_limit_window)
 

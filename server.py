@@ -52,15 +52,28 @@ class SecurityScanHandler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Content-Security-Policy", "default-src 'self'")
+        self.send_header("X-XSS-Protection", "1; mode=block")
+        self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
+        self.send_header("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+        self.send_header("Cross-Origin-Opener-Policy", "same-origin")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
 
         # CORS header (configurable origin)
         config = get_config()
-        if "*" in config.allowed_origins:
+        if config.allowed_origins and "*" in config.allowed_origins:
+            # Only use wildcard if explicitly configured
             self.send_header("Access-Control-Allow-Origin", "*")
-        else:
-            # Use the first configured origin for simplicity
-            cors_origin = config.allowed_origins[0] if config.allowed_origins else "*"
+        elif config.allowed_origins:
+            # Use the first configured origin
+            cors_origin = config.allowed_origins[0]
             self.send_header("Access-Control-Allow-Origin", cors_origin)
+        else:
+            # Default to restricted origin, not wildcard
+            self.send_header("Access-Control-Allow-Origin", "http://localhost:8080")
+
+        # Add CORS allowed methods and headers for consistency
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
 
         self.end_headers()
         self.wfile.write(response_body)
