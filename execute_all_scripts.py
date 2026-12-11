@@ -116,7 +116,7 @@ __changelog__ = """
 """
 
 
-def setup_field_accuracy_logger(debug_dir: str, config: dict | None = None) -> logging.Logger:
+def setup_field_accuracy_logger(debug_dir: str, config: dict[str, Any] | None = None) -> logging.Logger:
     """Set up logger for field accuracy (file-only, fresh handlers)."""
     log_file = os.path.join(debug_dir, "field_accuracy_log.txt")
     return make_file_logger("field_accuracy", log_file, config or {})
@@ -195,7 +195,7 @@ def update_config_fields(
 
 
 def process_audit_file(
-    audit_file: str, platform: str, output_dir: str, config: dict, logger: logging.Logger, dry_run: bool = False
+    audit_file: str, platform: str, output_dir: str, config: dict[str, Any], logger: logging.Logger, dry_run: bool = False
 ) -> bool:
     """Process a single audit file with the updated config."""
     try:

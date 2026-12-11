@@ -194,8 +194,8 @@ def extract_to_json(audit_file: str, output_dir: str, config: dict, logger: logg
         content = content.lstrip("\ufeff")
 
         # Parse audit file
-        items: list[dict] = []
-        current_item: dict = {}
+        items: list[dict[str, Any]] = []
+        current_item: dict[str, Any] = {}
         current_key: str = ""
         in_block = False
         block_type: str = ""

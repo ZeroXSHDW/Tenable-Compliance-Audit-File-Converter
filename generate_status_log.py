@@ -4,6 +4,7 @@ import logging
 import os
 import re
 import sys
+from typing import Any
 import time
 from datetime import datetime
 
@@ -46,7 +47,7 @@ __changelog__ = """
 """
 
 
-def generate_status(output_dir: str, config: dict, logger: logging.Logger) -> None:
+def generate_status(output_dir: str, config: dict[str, Any], logger: logging.Logger) -> None:
     """Generate a status log for processed files, including block counts."""
     try:
         output_dir = os.path.normpath(output_dir)
