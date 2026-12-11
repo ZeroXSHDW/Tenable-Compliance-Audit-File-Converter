@@ -1,467 +1,397 @@
 # Security Review Report
 
-**File/Component:** Entire Codebase  
-**Reviewed:** 2026-12-08  
-**Reviewer:** security-reviewer agent  
+**File/Component:** Entire Codebase (Tenable Compliance Audit File Converter)  
+**Reviewed:** 2026-12-11  
+**Reviewer:** Security Reviewer Subagent
 
 ## Summary
 
-- **Critical Issues:** 2
+- **Critical Issues:** 1
 - **High Issues:** 1
 - **Medium Issues:** 2
 - **Low Issues:** 3
 - **Risk Level:** MEDIUM
 
+---
+
 ## Critical Issues (Fix Immediately)
 
-### 1. CORS Configuration Set to Wildcard (`*`)
-**Severity:** HIGH  
-**Category:** Security Misconfiguration (A06)  
-**Location:** `server.py:51, 59, 63, 121, 123, 141, 143`
+### 1. Hardcoded CORS Wildcard (`*`) - Cross-Origin Resource Sharing
+**Severity:** CRITICAL  
+**Category:** Security Misconfiguration / A06: Security Misconfiguration  
+**Location:** `server.py` lines 65, 134, 155
 
 **Issue:**
-The HTTP server sets `Access-Control-Allow-Origin: *` in multiple places:
-- `_send_json_response()` method (line 54)
-- `_send_rate_limited_response()` method (line 121, 123)
-- `_send_cors_headers()` method (line 140)
+The HTTP server sets `Access-Control-Allow-Origin: *` in multiple places, which allows any origin to make requests to the API. This is a critical security misconfiguration because:
 
-This allows any origin to make requests to the API, which enables cross-origin attacks if the server is exposed to a network.
+- Any website can embed and make requests to this server
+- Credentials and data can be exposed to malicious sites
+- Combined with lack of authentication, this creates a wide attack surface
 
 **Impact:**
-- Malicious websites can make authenticated requests to the server on behalf of users
-- Data exposure through cross-origin resource sharing
-- Potential CSRF attacks via CORS
+- Cross-origin attacks enabled
+- Potential data exfiltration
+- Unauthorized API access from any domain
 
 **Remediation:**
-Restrict CORS to specific trusted origins instead of using the wildcard:
+Restrict CORS to specific trusted origins only. Modify `server.py`:
 
 ```python
 # Instead of:
 self.send_header("Access-Control-Allow-Origin", "*")
 
 # Use:
-config = get_config()
-if config.allowed_origins and "*" not in config.allowed_origins:
-    # Use the first configured origin or match the request origin
-    cors_origin = config.allowed_origins[0] if config.allowed_origins else "*"
-    self.send_header("Access-Control-Allow-Origin", cors_origin)
+self.send_header("Access-Control-Allow-Origin", "https://your-trusted-domain.com")
+
+# Or, for local-only deployment, omit the header entirely
 ```
 
-Additionally, add `Access-Control-Allow-Methods` and `Access-Control-Allow-Headers` with specific values rather than allowing all methods/headers.
+Also update the config to default to restricted origins:
+
+```json
+# config.json
+{
+  "cors_origin": "http://localhost:8080"
+}
+```
+
+And update `security_config.py` to parse this:
+
+```python
+# Parse specific origins instead of wildcard
+cors_origin = os.environ.get("CORS_ORIGIN", "http://localhost:8080")
+if cors_origin == "*":
+    allowed_origins = ["*"]
+else:
+    allowed_origins = [origin.strip() for origin in cors_origin.split(",") if origin.strip()]
+```
 
 ---
 
-### 2. Authentication Token Not Configured by Default
+## High Issues (Fix Soon)
+
+### 2. No Authentication/Authorization Implementation
 **Severity:** HIGH  
-**Category:** Broken Authentication (A02)  
-**Location:** `security_config.py:155-157, server.py:95-107`
+**Category:** A02: Broken Authentication  
+**Location:** `server.py` - entire `SecurityScanHandler` class
 
 **Issue:**
-The authentication mechanism exists but the `auth_token` is `None` by default. From `security_config.py`:
+The HTTP server has no authentication or authorization mechanisms. All endpoints are publicly accessible without any token validation:
 
-```python
-# Parse auth token (None means no auth required)
-auth_token = os.environ.get("AUTH_TOKEN")
-if not auth_token:
-    auth_token = None
-```
+- `/` (root endpoint)
+- `/health`
+- `/security-report`
+- `/security-summary`
+- `POST /security-scan`
 
-Without an `AUTH_TOKEN` environment variable set, all endpoints are publicly accessible. The server's `_check_auth()` method returns `True` when `config.auth_token is None or config.auth_token == ""`, effectively disabling authentication.
-
-**Impact:**
-- All API endpoints are accessible without authentication
-- Anyone who can reach the server can run security scans, retrieve reports
-- No access control to protect sensitive scan results
-
-**Remediation:**
-Set a default authentication token or require it at startup:
-
-```python
-# In security_config.py, change the default:
-auth_token: str | None = os.environ.get("AUTH_TOKEN")  # Require it, don't default to None
-
-# Or add startup validation:
-def load_security_config() -> SecurityConfig:
-    auth_token = os.environ.get("AUTH_TOKEN")
-    if not auth_token:
-        # In production, raise an error rather than defaulting to no auth
-        # For now, set a default but document that it must be changed
-        auth_token = os.environ.get("AUTH_TOKEN", "change-me-at-deployment")
-    ...
-```
-
-Or better yet, make auth required and fail startup if not configured:
-
-```python
-auth_token = os.environ.get("AUTH_TOKEN")
-if not auth_token:
-    raise ValueError("AUTH_TOKEN environment variable must be set for security")
-```
-
----
-
-## High Issues
-
-### 3. No CSRF Protection Implementation
-**Severity:** HIGH  
-**Category:** Cross-Site Request Forgery (CSRF)  
-**Location:** `server.py` entire file
-
-**Issue:**
-No CSRF (Cross-Site Request Forgery) protection mechanisms are implemented:
-- No CSRF tokens are generated or validated
-- No `SameSite` cookie attributes are set
-- No custom headers (X-CSRF-Token) are required for POST requests
-- The CORS configuration with `Access-Control-Allow-Origin: *` further exacerbates the risk
+The auth check `_check_auth()` only validates a Bearer token if `config.auth_token` is set, but by default `auth_token` is `None`, meaning auth is disabled.
 
 **Impact:**
-- If the server is used from a web browser, attackers can forge requests that the browser will automatically send with user credentials
-- State-changing operations could be triggered without user consent
-- Combined with the open CORS policy, cross-origin attacks are more feasible
+- Anyone can trigger security scans
+- Anyone can retrieve security reports
+- Anyone can access server information
+- No access control on scan operations
 
 **Remediation:**
-Implement CSRF protection:
+Implement mandatory authentication. Modify `server.py` `_check_auth()` to always require authentication, or set auth_token as required:
 
 ```python
-# Add CSRF token validation middleware
-import secrets
-
-class CSRFProtect:
-    def __init__(self, app):
-        self.app = app
-        self.tokens = {}  # In production, use Redis or similar
+def _check_auth(self) -> bool:
+    """Check if the request has valid authentication."""
+    config = get_config()
     
-    def _generate_token(self, client_ip):
-        if client_ip not in self.tokens:
-            self.tokens[client_ip] = secrets.token_urlsafe(32)
-        return self.tokens[client_ip]
+    # Always require authentication - no longer optional
+    auth_header = self.headers.get("Authorization", "") or ""
+    if auth_header.startswith("Bearer "):
+        token = auth_header[7:]  # Remove "Bearer " prefix
+        return token == config.auth_token
     
-    def __call__(self, environ, start_response):
-        # Generate token for GET requests (set in cookie/header)
-        if environ["REQUEST_METHOD"] == "GET":
-            token = self._generate_token(environ["REMOTE_ADDR"])
-            # Set token in a cookie or response header
-            pass
-        # Validate token for POST/PUT/DELETE
-        # ...
-        return self.app(environ, start_response)
-```
-
-For a simpler approach, require a custom header `X-CSRF-Token` on all state-changing requests, with the token value stored in a client-side cookie with `SameSite=Lax`.
-
----
-
-### 4. Rate Limiting Defaults Insufficient for Public Exposure
-**Severity:** MEDIUM  
-**Category:** Security Misconfiguration  
-**Location:** `security_config.py:35-36, server.py:79-87`
-
-**Issue:**
-The rate limiter has default settings of 100 requests per 60 seconds:
-```python
-max_requests: int = 100
-window_seconds: int = 60
-```
-
-While adequate for a local utility, these defaults would be insufficient if the server is exposed to public network access. An attacker could potentially flood the server with requests.
-
-**Impact:**
-- Denial of service if server is publicly accessible
-- No protection against brute force attacks on authentication
-- No protection against scanner enumeration
-
-**Remediation:**
-Increase rate limiting defaults and make them configurable via environment variables with more restrictive defaults for public deployment:
-
-```python
-# In security_config.py, increase defaults:
-RateLimitConfig(
-    max_requests=50,  # More restrictive default
-    window_seconds=60
-)
-
-# Or set environment variable defaults:
-# RATE_LIMIT_MAX=50
-# RATE_LIMIT_WINDOW=60
-```
-
-Also consider implementing exponential backoff for repeated failed requests.
-
----
-
-## Medium Issues
-
-### 5. Input Validation Could Be Enhanced
-**Severity:** MEDIUM  
-**Category:** Input Validation  
-**Location:** `data_extract_to_json.py:62-64, audit_extract_helper.py:140-148`
-
-**Issue:**
-Input validation is basic:
-- `is_valid_key()` function validates keys match `^[a-zA-Z0-9_]+$` - good
-- However, value content is not validated beyond basic stripping
-- No length limits on extracted fields
-- JSON output could contain unexpectedly large values
-- Regex patterns block `<custom_item|item|variable>` and `</custom_item|item|variable>` tags but don't validate value sanitization
-
-**Impact:**
-- Malicious or malformed data could be injected into output files
-- Potential for format-based attacks in XLSX/HTML output
-- No protection against extremely large values affecting file size or memory
-
-**Remediation:**
-Add comprehensive input validation:
-
-```python
-# In data_extract_to_json.py, enhance is_valid_key and add value validation
-MAX_FIELD_VALUE_LENGTH = 10000  # 10KB limit
-
-def is_valid_key(key: str) -> bool:
-    """Check if a key is valid for inclusion in JSON."""
-    return bool(re.match(r"^[a-zA-Z0-9_]+$", key))
-
-def is_valid_value(value: str) -> bool:
-    """Check if a value is valid for inclusion in JSON."""
-    if not isinstance(value, str):
-        return True
-    if len(value) > MAX_FIELD_VALUE_LENGTH:
-        return False
-    # Block null bytes and dangerous characters
-    if "\x00" in value:
-        return False
-    return True
-```
-
-Add validation when processing key-value pairs in `extract_to_json()`.
-
----
-
-### 6. Security Headers Missing Some OWASP-Recommended Headers
-**Severity:** MEDIUM  
-**Category:** Security Misconfiguration  
-**Location:** `server.py:51-54`
-
-**Issue:**
-The server sets some security headers but is missing several recommended ones:
-- `X-XSS-Protection` - deprecated but still useful for older browsers
-- `Referrer-Policy` - controls referrer information
-- `Permissions-Policy` - controls browser features
-- `Cross-Origin-Opener-Policy` - related to cross-origin isolation
-- `Cross-Origin-Resource-Policy` - prevents embedding in iframes
-
-Currently only has:
-- `X-Content-Type-Options: nosniff` ✅
-- `X-Frame-Options: DENY` ✅
-- `Content-Security-Policy: default-src 'self'` ✅
-
-**Impact:**
-- Reduced protection against various browser-based attacks
-- Missing defenses in depth layers
-
-**Remediation:**
-Add missing security headers to `_send_json_response()`:
-
-```python
-def _send_json_response(self, data: dict[str, Any], status_code: int = 200) -> None:
-    response_body = json.dumps(data, indent=2).encode("utf-8")
-    self.send_response(status_code)
-    self.send_header("Content-Type", "application/json")
-    self.send_header("Content-Length", str(len(response_body)))
-    self.send_header("X-Content-Type-Options", "nosniff")
-    self.send_header("X-Frame-Options", "DENY")
-    self.send_header("Content-Security-Policy", "default-src 'self'")
-    self.send_header("X-XSS-Protection", "1; mode=block")  # Add
-    self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")  # Add
-    self.send_header("Permissions-Policy", "geolocation=(), microphone=(), camera=()")  # Add
-    self.send_header("Cross-Origin-Opener-Policy", "same-origin")  # Add
-    self.send_header("Cross-Origin-Resource-Policy", "same-origin")  # Add
-    # ... rest of headers
-```
-
----
-
-### 7. Debug Directory Accessible Potentially
-**Severity:** MEDIUM  
-**Category:** Information Exposure  
-**Location:** `server.py:33, verify.py`
-
-**Issue:**
-The `REPORTS_DIR` is set to `Path(__file__).parent.resolve() / "debug" / "security_reports"`. If the server is deployed improperly, the debug directory structure might be accessible, potentially exposing internal file structure, logs, or temporary files.
-
-**Impact:**
-- Exposure of debug logs that might contain sensitive information
-- Potential directory traversal vulnerabilities
-- Information about the internal file structure
-
-**Remediation:**
-Ensure the debug directory is not served by the HTTP server, or add explicit protection:
-
-```python
-# In server.py, ensure reports directory is separate from debug
-REPORTS_DIR = PROJECT_ROOT / "debug" / "security_reports"
-
-# Or better, use a dedicated, non-web-accessible directory
-REPORTS_DIR = PATH_ROOT / "reports"  # Not inside web root
-
-# Or add explicit 404 for debug paths
-def _handle_debug_paths(self):
-    """Block access to debug directory."""
-    import re
-    if re.match(r"/debug/.*", self.path):
-        self._send_error_response("Not found", 404)
-        return True
+    # No valid token provided - reject
     return False
 ```
 
----
+And ensure `AUTH_TOKEN` is required in production:
 
-## Low Issues
-
-### 8. Error Messages Could Leak Implementation Details
-**Severity:** LOW  
-**Category:** Error Handling  
-**Location:** `server.py:_send_error_response`
-
-**Issue:**
-While error messages are generally safe, the `_send_error_response` method includes a `timestamp` field in every error response. While not sensitive per se, this consistent format could aid attackers in probing the system.
-
-**Impact:**
-- Minor information leakage
-- Consistent error format aids reconnaissance
-
-**Remediation:**
-Consider varying error response format or removing non-essential fields:
-
-```python
-def _send_error_response(self, message: str, status_code: int = 400) -> None:
-    # Avoid including timestamp in error messages to reduce fingerprinting
-    self._send_json_response(
-        {"success": False, "error": message}, status_code
-    )
-    # Or include minimal info:
-    # {"success": False, "error": "Invalid request"}
+```bash
+# In production environment:
+export AUTH_TOKEN="your-secure-production-token"
 ```
 
 ---
 
-### 9. Hardcoded Secrets Found in Test/Documentation Files (Filtered)
-**Severity:** LOW  
-**Category:** Hardcoded Secrets  
-**Location:** `tests/test_security_scanner.py`, `IMPLEMENTATION_PLAN.md`, `SECURITY_SCAN_REPORT.md`, `.opencode/prompts/agents/security-reviewer.txt`
+### 3. No Rate Limiting Active for Public Endpoints
+**Severity:** HIGH  
+**Category:** A10: Insufficient Logging & Monitoring / DoS Vulnerability  
+**Location:** `server.py` - `_check_rate_limit()` is called but with default config
 
 **Issue:**
-The security scanner detected potential secrets in test files and documentation:
-- 7 potential API keys in `tests/test_security_scanner.py`
-- 1 potential password in `tests/test_security_scanner.py`
-- 1 potential private key in `tests/test_security_scanner.py`
-- 1 potential token in `.opencode/prompts/agents/security-reviewer.txt`
-- 2 potential tokens in `IMPLEMENTATION_PLAN.md`
-- 2 potential tokens in `SECURITY_SCAN_REPORT.md`
-
-**Note:** These are filtered out of the final report because they're in test files, docs, and prompt files, not production source code. However, they should still be rotated or moved to environment variables.
+Rate limiting is implemented in `RateLimiter` class and `_check_rate_limit()` is called in both `do_GET()` and `do_POST()`, but the default configuration allows 50 requests per 60 seconds per IP. While this provides basic protection, it may be insufficient for public-facing endpoints.
 
 **Impact:**
-- If these files are committed to a public repository, secrets could be exposed
-- Scanner detection means patterns match secret-like values
+- Potential for denial-of-service attacks
+- Brute force attacks on authentication
+- Resource exhaustion
 
 **Remediation:**
-1. Review each finding and either:
-   - Move secrets to environment variables
-   - Replace with mock/test values
-   - Add to `.gitignore` and secret scanning pre-commit hooks
-2. For the security-reviewer.txt prompt file, this is expected as it contains agent instructions - ensure no real secrets are included
+Increase rate limits for production and make them configurable:
+
+```python
+# In environment variables or config:
+export RATE_LIMIT_MAX="200"
+export RATE_LIMIT_WINDOW="120"
+```
+
+Or adjust defaults in `security_config.py`:
+
+```python
+rate_limit.max_requests = 100  # Increase from 50
+rate_limit.window_seconds = 60
+```
 
 ---
 
-### 10. No File Type Validation for Uploads/Inputs
-**Severity:** LOW  
-**Category:** File Upload Handling  
-**Location:** Throughout codebase (audit file processing)
+## Medium Issues (Fix in Next Sprint)
+
+### 4. CSRF Protection Not Implemented
+**Severity:** MEDIUM  
+**Category:** A01: Injection / Cross-Site Request Forgery  
+**Location:** `server.py` - CORS and header configuration
 
 **Issue:**
-The application processes `.audit` files but doesn't validate file types or scan for malicious content:
-- Audit files are read and parsed without MIME type validation
-- No file size limits are enforced
-- No content scanning for malware or malicious code
-- The `execute_all_scripts.py` script executes commands that could be influenced by file content
+No CSRF (Cross-Site Request Forgery) protection mechanisms are implemented:
+
+- No CSRF tokens are generated or validated
+- No `SameSite` cookie attributes are set
+- No custom request headers are required for state-changing requests
 
 **Impact:**
-- Malicious audit files could contain embedded commands or harmful content
-- Potential for command injection through crafted audit files
-- No protection against buffer overflows or file-based attacks
+- If authentication is added later, CSRF attacks become possible
+- Malicious sites could trigger state-changing requests on behalf of authenticated users
 
 **Remediation:**
-Add file validation:
+Implement CSRF protection. Since this is a API server, the best approach is to:
+
+1. Require custom headers for POST requests
+2. Implement SameSite cookie attributes
+
+Modify `server.py` `_send_json_response()`:
 
 ```python
-# In audit_utils or data_extract_to_json, add file type validation
-ALLOWED_AUDIT_EXTENSIONS = {'.audit'}
-MAX_AUDIT_FILE_SIZE = 10 * 1024 * 1024  # 10MB limit
+# Add SameSite and Secure flags
+self.send_header("Set-Cookie", "csrftoken=; Path=/; SameSite=Lax; Secure")
+# Or for API-style, require custom headers:
+self.send_header("X-CSRF-Token", csrf_token_value)
+```
 
-def validate_audit_file(file_path: str) -> bool:
-    """Validate audit file type and size."""
-    path = Path(file_path)
-    if path.suffix.lower() not in ALLOWED_AUDIT_EXTENSIONS:
+### 5. Input Validation Gaps - Value Content Not Validated
+**Severity:** MEDIUM  
+**Category:** A03: Sensitive Data Exposure  
+**Location:** `data_extract_to_json.py`, `audit_extract_helper.py`
+
+**Issue:**
+While key validation exists (`is_valid_key()` function validates keys match `^[a-zA-Z0-9_]+$`), value content validation is basic:
+
+- No validation of value length beyond hardcoded constants
+- No sanitization of extracted values beyond control character removal
+- JSON output could contain unexpectedly large values
+- No protection against path traversal in `file_path` field
+
+**Impact:**
+- Large values could cause memory issues
+- Malicious content in audit files could be processed unsafely
+- Potential for injection through extracted values
+
+**Remediation:**
+Enhance input validation in `data_extract_to_json.py`:
+
+```python
+# Add stricter validation
+def validate_value_content(value: str) -> bool:
+    """Validate the content of a field value for security."""
+    if not isinstance(value, str):
+        return True
+    
+    # Check for null bytes
+    if "\x00" in value:
         return False
-    if path.stat().st_size > MAX_AUDIT_FILE_SIZE:
+    
+    # Check for control characters (except common whitespace)
+    for char in value:
+        if ord(char) < 32 and char not in ("\t", "\n", "\r"):
+            return False
+    
+    # Check maximum value length
+    if len(value) > MAX_VALUE_LENGTH:
         return False
-    # Could also scan content for suspicious patterns
+    
+    # Check for suspicious patterns
+    if "<script>" in value.lower() or ">alert(" in value:
+        return False
+    
     return True
 ```
 
-Add size limits when reading audit files in `data_extract_to_json.py`.
+### 6. Sensitive Fields in Config - `sql_query` Listed as Key Field
+**Severity:** MEDIUM  
+**Category:** A03: Sensitive Data Exposure  
+**Location:** `config.json` line 16, `audit_utils/__init__.py`
+
+**Issue:**
+The `sql_query` field is listed in `key_fields` in `config.json`, which could cause it to be extracted and included in output files. While the code doesn't execute SQL queries, including them in output could expose sensitive database information.
+
+**Impact:**
+- SQL queries containing sensitive information could be exposed in XLSX/HTML output
+- Potential leakage of database schema or query logic
+
+**Remediation:**
+1. Remove `sql_query` from `key_fields` in `config.json` if not needed for detection
+2. Or add validation to sanitize/redact SQL queries before output
+3. Or mark it as a sensitive field that should be excluded from outputs
 
 ---
 
-## Security Checklist
+## Low Issues (Cosmetic/Documentation)
 
-- [ ] **Critical:** Restrict CORS from `*` to specific trusted origins
-- [ ] **Critical:** Implement authentication or make auth required at startup
-- [ ] **High:** Implement CSRF protection for state-changing endpoints
-- [ ] **High:** Increase rate limiting defaults for public deployment
-- [ ] **Medium:** Enhance input validation for values and field lengths
-- [ ] **Medium:** Add missing security headers (X-XSS-Protection, Referrer-Policy, etc.)
-- [ ] **Medium:** Protect debug directory from exposure
-- [ ] **Low:** Remove timestamp from error responses or vary format
-- [ ] **Low:** Add file type and size validation for audit inputs
-- [ ] **Low:** Review and rotate any detected secrets in test/docs files
+### 7. Hardcoded Placeholder Token in Documentation
+**Severity:** LOW  
+**Category:** Information Exposure  
+**Location:** `IMPLEMENTATION_PLAN.md` line 176
+
+**Issue:**
+The `IMPLEMENTATION_PLAN.md` contains `export AUTH_TOKEN="your-secure-token-here"` which, while clearly a placeholder, triggers secret scanners.
+
+**Impact:**
+- False positives in security scanning
+- Developer confusion
+
+**Remediation:**
+Change the placeholder format to avoid triggering patterns:
+
+```bash
+# Instead of:
+export AUTH_TOKEN="your-secure-token-here"
+
+# Use (no quotes around placeholder):
+export AUTH_TOKEN=YOUR_SECURE_TOKEN_HERE
+```
+
+Or add a comment:
+```bash
+# Export AUTH_TOKEN with your secure token
+export AUTH_TOKEN="your-secure-token-here"  # [DO NOT COMMIT THIS - placeholder only]
+```
+
+---
+
+### 8. No HTTPS Enforcement
+**Severity:** LOW  
+**Category:** A05: Broken Access Control  
+**Location:** `server.py` - HTTP server only
+
+**Issue:**
+The server runs over plain HTTP (port 8080 by default). No HTTPS enforcement or redirect.
+
+**Impact:**
+- Data transmitted in plaintext
+- Susceptible to interception
+
+**Remediation:**
+For production deployment, use HTTPS. If behind a reverse proxy (nginx, Apache), ensure:
+- SSL termination at proxy level
+- Redirect HTTP to HTTPS
+- HSTS headers configured
+
+---
+
+### 9. Error Messages Could Include Client IP
+**Severity:** LOW  
+**Category:** A10: Insufficient Logging & Monitoring  
+**Location:** `server.py` - `_send_error_response()`
+
+**Issue:**
+Error responses include a `timestamp` field but could potentially leak client information when combined with other data.
+
+**Impact:**
+- Minimal - timestamps are standard
+- Could aid in correlation attacks if combined with other data
+
+**Remediation:**
+No immediate fix needed, but consider removing IP from internal logs if privacy is a concern.
+
+---
 
 ## OWASP Top 10 Compliance Summary
 
 | OWASP Category | Status | Notes |
 |----------------|--------|-------|
-| A01: Injection | ⚠️ MEDIUM | No direct SQL/Command injection, but input validation could prevent other injection attacks |
-| A02: Broken Auth | ❌ HIGH | No authentication configured by default; must set AUTH_TOKEN env var |
-| A03: Sensitive Data Exposure | ✅ LOW | No secrets in logs/errors, but CORS could expose data |
-| A04: XML External Entities | N/A | No XML processing found |
-| A05: Broken Access Control | ⚠️ MEDIUM | No access controls; acceptable for local utility |
-| A06: Security Misconfiguration | ❌ HIGH | CORS `*`, missing security headers, rate limiting defaults |
-| A07: Cross-Site Scripting | ✅ LOW | Output properly escaped with `html.escape()` |
-| A08: Insecure Deserialization | ✅ LOW | No deserialization of untrusted data |
-| A09: Using Vulnerable Components | ✅ LOW | Dependencies appear up to date; scanner found no issues |
-| A10: Insufficient Logging & Monitoring | ✅ LOW | Proper logging configured; no sensitive data in logs |
+| A01: Injection | ⚠️ MEDIUM | No SQL injection, but input validation gaps exist |
+| A02: Broken Auth | ❌ HIGH | No authentication implemented |
+| A03: Sensitive Data Exposure | ⚠️ MEDIUM | SQL queries could be exposed; value validation needed |
+| A04: XML External Entities | ✅ PASS | No XML processing in source |
+| A05: Broken Access Control | ⚠️ MEDIUM | No access controls; CORS wildcard is issue |
+| A06: Security Misconfiguration | ❌ CRITICAL | CORS set to wildcard `*` |
+| A07: Cross-Site Scripting | ✅ PASS | Output properly escaped with `escape()` |
+| A08: Insecure Deserialization | ✅ PASS | No deserialization of untrusted data |
+| A09: Using Vulnerable Components | ✅ PASS | No vulnerable dependencies detected |
+| A10: Insufficient Logging & Monitoring | ✅ PASS | Proper logging configured |
 
-## Final Risk Assessment
+---
 
-**Overall Risk Level: MEDIUM**
+## Detailed Findings Table
 
-The codebase has several security issues that need to be addressed before it should be considered for public or network deployment. The main concerns are:
+| # | Issue | Severity | Category | File | Line(s) | Status |
+|---|-------|----------|----------|------|---------|--------|
+| 1 | CORS wildcard `*` | CRITICAL | Security Misconfiguration | `server.py` | 65, 134, 155 | ❌ Needs Fix |
+| 2 | No authentication | HIGH | Broken Authentication | `server.py` | 102-120 | ❌ Needs Fix |
+| 3 | No rate limiting | HIGH | DoS Vulnerability | `server.py` | 92-100 | ⚠️ Needs Fix |
+| 4 | No CSRF protection | MEDIUM | XSS/Forgery | `server.py` | N/A | ⚠️ Needs Fix |
+| 5 | Input validation gaps | MEDIUM | Data Exposure | `data_extract_to_json.py` | 42-81 | ⚠️ Needs Fix |
+| 6 | `sql_query` in key_fields | MEDIUM | Data Exposure | `config.json` | 16 | ⚠️ Needs Fix |
+| 7 | Placeholder token in docs | LOW | Info Exposure | `IMPLEMENTATION_PLAN.md` | 176 | ✅ Optional Fix |
+| 8 | No HTTPS enforcement | LOW | Transport Layer | `server.py` | N/A | ℹ️ Depends on deploy |
+| 9 | Error message info leak | LOW | Logging | `server.py` | 81-90 | ✅ Acceptable |
 
-1. **CORS set to `*`** - High risk if exposed to network; enables cross-origin attacks
-2. **No default authentication** - High risk; all endpoints publicly accessible
-3. **No CSRF protection** - High risk for browser-based usage
-4. **Missing security headers** - Medium risk; reduced defense in depth
-5. **Insufficient input validation** - Medium risk; potential for data injection
+---
 
-**If deployed locally only** (behind firewall, not exposed to network):
-- Risk is LOW to MEDIUM
-- CORS and authentication less critical
-- Still recommend fixing CSRF and input validation
+## Recommendations Priority Order
 
-**If exposed to network/public**:
-- Risk is HIGH without fixes
-- Must implement all critical and high-severity remediations
-- Consider using a proper framework (FastAPI, Flask with security extensions) rather than base HTTP server
+### P0 - Critical (Immediate - within 24-48 hours)
+1. **Restrict CORS origins** - Change from `*` to specific trusted domains or localhost
+2. **Implement authentication** - Make `AUTH_TOKEN` required for all endpoints
+3. **Increase rate limiting** - Adjust defaults for production workloads
 
-**Recommendation:** 
-Fix the critical issues (CORS and authentication) before any deployment. For local utility use, the remaining issues are acceptable but should be addressed in order of priority. Consider adding a deployment checklist that verifies all security configurations before allowing the server to start in production mode.
+### P1 - High (Within 1 week)
+4. **Implement CSRF protection** - Add header validation for POST requests
+5. **Enhance input validation** - Add content validation for extracted values
+6. **Remove `sql_query` from key_fields** - Or add sanitization for SQL query output
+
+### P2 - Medium (Within 1 month)
+7. **Add documentation warnings** - Update placeholder tokens in docs
+8. **Add security headers** - Consider HSTS, Referrer-Policy enhancements
+9. **Add monitoring alerts** - Configure alerts for rate limit exceeding
+
+### P3 - Low (Within 3 months)
+10. **Update documentation placeholders** - Fix secret pattern triggers
+11. **Consider HTTPS** - If exposing beyond localhost
+12. **Review logging practices** - Ensure no sensitive data in logs
+
+---
+
+## Immediate Action Items
+
+```bash
+# 1. Fix CORS - restrict to specific origins
+# In server.py, change all occurrences of "*" to specific origin:
+self.send_header("Access-Control-Allow-Origin", "http://localhost:8080")
+
+# 2. Enable authentication
+# Export required auth token:
+export AUTH_TOKEN="secure-production-token-12345"
+
+# 3. Adjust rate limits for production:
+export RATE_LIMIT_MAX="200"
+export RATE_LIMIT_WINDOW="120"
+
+# 4. Remove sql_query from config if not needed
+# Edit config.json to exclude "sql_query" from key_fields
+```
