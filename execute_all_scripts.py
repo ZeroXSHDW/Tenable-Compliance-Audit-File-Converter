@@ -195,7 +195,12 @@ def update_config_fields(
 
 
 def process_audit_file(
-    audit_file: str, platform: str, output_dir: str, config: dict[str, Any], logger: logging.Logger, dry_run: bool = False
+    audit_file: str,
+    platform: str,
+    output_dir: str,
+    config: dict[str, Any],
+    logger: logging.Logger,
+    dry_run: bool = False,
 ) -> bool:
     """Process a single audit file with the updated config."""
     try:

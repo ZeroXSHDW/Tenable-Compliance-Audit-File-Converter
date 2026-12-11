@@ -4,7 +4,6 @@ import logging
 import os
 import re
 import sys
-from typing import Any
 
 # Gracefully handle chardet import
 try:
