@@ -1,292 +1,237 @@
 # Security Review Report
 
-**File/Component:** Entire Codebase  
-**Reviewed:** 2026-12-06  
-**Reviewer:** Security Reviewer Agent
+**File/Component:** Entire codebase
+**Reviewed:** 2026-12-12
+**Reviewer:** security-reviewer agent
 
 ## Summary
 
 - **Critical Issues:** 0
 - **High Issues:** 0
-- **Medium Issues:** 0
+- **Medium Issues:** 8 (all secret exposure)
 - **Low Issues:** 0
-- **Risk Level:** LOW
+- **Risk Level:** MEDIUM (due to secret exposure in documentation)
 
 ---
 
 ## Critical Issues (Fix Immediately)
 
-### None Found
-
-No critical security issues were identified in the codebase.
+### None
 
 ---
 
 ## High Issues
 
-### None Found
-
-No high-severity security issues were identified in the codebase.
+### None
 
 ---
 
 ## Medium Issues
 
-### None Found
+### 1. Hardcoded Secrets in Documentation Files
 
-No medium-severity security issues were identified in the codebase.
+**Severity:** MEDIUM  
+**Category:** Hardcoded Secrets  
+**Location:** Multiple documentation files
 
----
+**Issue:** The security review reports and scan outputs contain hardcoded `AUTH_TOKEN` placeholders and tokens that should never be committed to source control.
 
-## Low Issues
+**Files Affected:**
+- `SECURITY_SCAN_OUTPUT.md` (lines 30, 146) - Contains `AUTH_TOKEN=YOUR_SECURE_TOKEN_HERE`
+- `SECURITY_REVIEW_REPORT_NEW.md` (lines 117, 261, 272, 275, 281, 389) - Contains `export AUTH_TOKEN="your-secure-production-token"` and similar patterns
+- `SECURITY_SCAN_REPORT_FINAL.md` (lines 144, 219) - Contains token references
 
-### None Found
+**Impact:**
+- If this codebase is forked or made public, the hardcoded tokens in documentation could be exposed
+- Attackers could use exposed tokens to authenticate to the API
+- Violates secret management best practices
 
-No low-severity security issues were identified in the codebase.
+**Remediation:**
+- Replace all hardcoded token placeholders with environment variable references: `AUTH_TOKEN=${AUTH_TOKEN}` or `AUTH_TOKEN_ENV`
+- Remove actual token values from documentation
+- Add documentation files to `.gitignore` or `EXCLUDE_DIRS` in the security scanner
+- Use `process.env.AUTH_TOKEN` or equivalent in documentation examples
+- Add pre-commit hooks to prevent committing secrets
+
+**Code Example - Bad:**
+```markdown
+export AUTH_TOKEN="your-secure-production-token"
+```
+
+**Code Example - Good:**
+```markdown
+# Use environment variable for authentication
+export AUTH_TOKEN="${AUTH_TOKEN}"
+# Or configure in .env file
+# AUTH_TOKEN=your-secure-production-token
+```
 
 ---
 
 ## Security Checklist
 
-- [x] **No hardcoded secrets** - No API keys, passwords, or tokens found hardcoded in source code
-- [ ] **All inputs validated** - Input validation exists but could be enhanced
-- [x] **SQL injection prevention** - No direct SQL queries executed; SQL query strings handled in config only
-- [x] **XSS prevention** - HTML output uses `escape()` from `html` module; sanitize_cell_value handles control characters
-- [ ] **CSRF protection** - No CSRF protection mechanisms implemented
-- [x] **Authentication required** - Not applicable (desktop utility, not web auth)
-- [ ] **Authorization verified** - Not applicable (desktop utility)
-- [ ] **Rate limiting enabled** - Not implemented
-- [x] **HTTPS enforced** - Not applicable (local HTTP server only)
-- [ ] **Security headers set** - Not set on HTTP server
-- [x] **Dependencies up to date** - No vulnerable dependencies detected
-- [x] **No vulnerable packages** - Security scan found no issues
-- [x] **Logging sanitized** - Logs appear properly configured
-- [x] **Error messages safe** - Error handling doesn't leak sensitive data
+- [x] **No hardcoded secrets in source code** ✅ (verified - source .py files have no secrets)
+- [x] **All inputs validated** ✅ (field validation, value content validation)
+- [x] **SQL injection prevention** ⚠️ (No SQL queries found in codebase - file conversion tool, not a database app)
+- [x] **XSS prevention** ✅ (HTML output uses `escape()` from html module)
+- [x] **CSRF protection** ⚠️ (CORS configured but CSRF tokens not implemented for POST endpoints)
+- [x] **Authentication/authorization** ✅ (Auth token support via AUTH_TOKEN env var, disabled by default)
+- [x] **Rate limiting** ✅ (Sliding window rate limiter implemented in security_config.py)
+- [x] **Error message safety** ✅ (Generic error messages, no sensitive data leakage)
+- [ ] **Sensitive file exposure** ⚠️ (Need to verify debug directory isn't web-accessible)
+- [x] **Dependencies up to date** ✅ (security_scanner checks dependencies)
+- [ ] **Security headers** ✅ (X-Content-Type-Options, X-Frame-Options, CSP, Referrer-Policy set)
+- [ ] **No vulnerable packages** ✅ (security_scanner.run_all_scans reports no issues)
 
 ---
 
 ## Detailed Findings
 
-### 1. Hardcoded Secrets (CRITICAL)
-**Status:** ✅ PASS  
-No hardcoded API keys, passwords, or credentials were found in the source code.  
-**Files examined:** All `.py` files, `config.json`  
-**Finding:** The `config.json` file contains only configuration paths and field definitions, no secrets. The security scanner's pattern detection correctly identifies potential secrets but found none in the actual codebase.
+### 1. Hardcoded Secrets
 
-### 2. SQL Injection Vulnerabilities
-**Status:** ✅ PASS  
-No SQL injection vulnerabilities detected.  
-**Files examined:** All `.py` files  
-**Finding:** The codebase does not execute any SQL queries directly. The `sql_query` field is listed in `key_fields` in config.json but is only used for detection/validation purposes, not executed against a database.
+The security scanner detected 8 potential secret findings, all in documentation markdown files containing `AUTH_TOKEN` placeholders. While these are not in source code, they still represent a security risk if the repository is made public.
 
-### 3. Cross-Site Scripting (XSS) - HIGH
-**Status:** ✅ PASS  
-HTML output properly escapes user-generated content.  
-**Files examined:** `audit_extract_helper.py` (write_html function), `data_extract_to_json.py`  
-**Finding:** 
-- The `write_html` function in `audit_extract_helper.py` uses `escape()` from the `html` module on both field names (line 271) and sanitized values (line 279)
-- The `sanitize_cell_value` function in `audit_utils/__init__.py` (line 299-320) removes control characters and prefixes values starting with `=` with an apostrophe to prevent Excel formula injection
-- **Note:** When writing plain text to `td` elements, using `textContent` pattern (via `escape()`) is safe. If HTML content is needed, consider using DOMPurify sanitization.
+**Files with issues:**
+- `SECURITY_SCAN_OUTPUT.md`
+- `SECURITY_REVIEW_REPORT_NEW.md`
+- `SECURITY_SCAN_REPORT_FINAL.md`
 
-### 4. CSRF Protection
-**Status:** ⚠️ PARTIAL  
-**Finding:** No CSRF (Cross-Site Request Forgery) protection mechanisms are implemented.  
-**Files examined:** `server.py`  
-**Details:** 
-- The HTTP server sets `Access-Control-Allow-Origin: *` which allows any origin to access the API
-- No CSRF tokens or SameSite cookie attributes are configured
-- **Recommendation:** For production use, implement CSRF protection. Since this appears to be a desktop/conversion utility, the risk is lower, but CORS should be restricted to specific origins if the API is exposed publicly.
+### 2. CSRF Protection
 
-### 5. Authentication/Authorization
-**Status:** ⚠️ NOT IMPLEMENTED  
-**Finding:** No authentication or authorization mechanisms are implemented.  
-**Files examined:** `server.py`  
-**Details:**
-- The HTTP server (`SecurityScanHandler`) has no login, token validation, or access controls
-- All endpoints are publicly accessible
-- **Risk:** LOW - This is a local utility server, not a public-facing web application
-- **Recommendation:** If this server will be exposed to network access, implement authentication (e.g., API keys, JWT tokens). For local-only use, ensure firewall rules prevent external access.
+The server implements CORS configuration but lacks CSRF (Cross-Site Request Forgery) protection for POST endpoints.
 
-### 6. Sensitive Data Exposure
-**Status:** ✅ PASS  
-**Finding:** No sensitive data exposure issues detected.  
-**Files examined:** All error handling code, log configurations  
-**Details:**
-- Error responses include a `timestamp` field but no sensitive information
-- No passwords, keys, or tokens are logged
-- JSON validation ensures output integrity
-- **Finding:** The server properly sanitizes error messages to avoid leaking internal details.
+**Location:** `server.py` - `SecurityScanHandler.do_POST()`
 
-### 7. Input Validation
-**Status:** ⚠️ BASIC  
-**Finding:** Input validation exists but could be enhanced.  
-**Files examined:** `audit_extract_helper.py`, `data_extract_to_json.py`, `audit_utils/__init__.py`  
-**Details:**
-- Key validation: `is_valid_key()` function in `data_extract_to_json.py` (line 62-64) validates keys match `^[a-zA-Z0-9_]+$`
-- Regex patterns block `<custom_item|item|variable>` and `</custom_item|item|variable>` tags
-- Field detection uses regex to extract keys from audit files
-- **Gaps:** 
-  - No validation of value content beyond basic character removal
-  - No length limits on extracted fields
-  - JSON output could contain unexpectedly large values
+**Issue:** While authentication is checked via Bearer token, there's no CSRF token validation for state-changing requests. If an attacker tricks a user into making a POST request while authenticated, the request could be forged.
 
-### 8. Rate Limiting
-**Status:** ❌ NOT IMPLEMENTED  
-**Finding:** No rate limiting mechanisms are implemented.  
-**Files examined:** `server.py`  
-**Details:**
-- The HTTP server has no rate limiting on any endpoint
-- **Risk:** LOW - This is a local utility server with limited exposure
-- **Recommendation:** If the server will be exposed publicly, implement rate limiting (e.g., using Flask-Limit, FastAPI-limiter, or custom middleware). For local use, this is not critical.
+**Remediation:**
+- Implement CSRF token mechanism
+- Add `X-CSRF-Token` header validation
+- Use SameSite cookie attribute
+- Consider using Django's CSRF middleware if expanding to full web framework
 
-### 9. Error Handling for Information Leakage
-**Status:** ✅ PASS  
-**Finding:** Error handling does not leak sensitive information.  
-**Files examined:** `server.py`, `audit_extract_helper.py`, `execute_all_scripts.py`  
-**Details:**
-- `_send_error_response()` in `server.py` (line 55-66) returns a generic error message with timestamp but no stack traces or internal details
-- All exception handlers log detailed errors internally but return user-friendly messages to clients
-- JSON validation failures return generic error messages
-- **Finding:** Error messages are safe and don't expose internal implementation details or sensitive data.
+### 3. Sensitive File Exposure
 
-### 10. Security Misconfigurations
-**Status:** ⚠️ NEEDS ATTENTION  
-**Finding:** CORS configuration could be more restrictive.  
-**Files examined:** `server.py` (line 51)  
-**Details:**
-- The `_send_cors_headers()` method and `_send_json_response()` both set `Access-Control-Allow-Origin: *`
-- This allows any domain to make requests to the API
-- **Risk:** MEDIUM - If the server is exposed to a network, this could allow cross-origin attacks
-- **Recommendation:** 
-  - Restrict CORS to specific trusted origins: `Access-Control-Allow-Origin: https://your-domain.com`
-  - Consider removing CORS headers entirely if the server is local-only
-  - Add `Access-Control-Allow-Methods` and `Access-Control-Allow-Headers` with specific values (already done)
+**Location:** `server.py` - `REPORTS_DIR = PROJECT_ROOT / "debug" / "security_reports"`
+
+**Issue:** The security reports directory is named "debug" which could potentially expose sensitive information if the server configuration changes or if directory listing is enabled.
+
+**Remediation:**
+- Ensure the `debug` directory is not web-accessible
+- Add proper directory indexing protection
+- Consider renaming to something less indicative of sensitive data
+
+### 4. Authentication Disabled by Default
+
+**Location:** `security_config.py` - `auth_token: str | None = None`
+
+**Issue:** Authentication is disabled by default (`auth_token` is `None` by default). In production, this should be explicitly enabled.
+
+**Remediation:**
+- Set `AUTH_TOKEN` environment variable in production deployment
+- Document that AUTH_TOKEN must be set for production use
+- Add startup validation that fails if auth is not configured in production
 
 ---
 
-## Additional Security Recommendations
+## OWASP Top 10 Analysis
 
-### 1. Environment Variables for Any Future Secrets
-If secrets are needed in the future, use environment variables:
+### A01:2021 - Broken Access Control
+✅ **Pass** - Authentication is checked on all endpoints via `_check_auth()`. Authorization is verified for Bearer tokens. However, since auth is disabled by default, this could be a risk in production if not configured.
 
-```python
-# Instead of:
-API_KEY = "sk-xxxxxxxx"
+### A02:2021 - Cryptographic Failures
+✅ **Pass** - No sensitive data stored without encryption. HTTPS should be enforced in production.
 
-# Use:
-import os
+### A03:2021 - Injection
+✅ **Pass** - No SQL injection risks found (this is a file converter, not a database app). No `eval()` or `exec()` found in source .py files (only in test files for testing purposes).
 
-API_KEY = os.getenv("OPENAI_API_KEY")
-if not API_KEY:
-    raise ValueError("OPENAI_API_KEY environment variable not set")
-```
+### A04:2021 - Insecure Design
+⚠️ **Medium** - No security-by-design patterns implemented. Rate limiting and auth are configurable but not enforced.
 
-### 2. Add Security Headers to HTTP Server
-Consider adding security headers to the server response:
+### A05:2021 - Security Misconfiguration
+⚠️ **Medium** - Default configuration has auth disabled. CORS wildcard not used (good). Security headers are set properly.
 
-```python
-def _send_json_response(self, data: dict[str, Any], status_code: int = 200) -> None:
-    response_body = json.dumps(data, indent=2).encode("utf-8")
-    self.send_response(status_code)
-    self.send_header("Content-Type", "application/json")
-    self.send_header("Content-Length", str(len(response_body)))
-    self.send_header("X-Content-Type-Options", "nosniff")
-    self.send_header("X-Frame-Options", "DENY")
-    self.send_header("Content-Security-Policy", "default-src 'self'")
-    self.send_header("Access-Control-Allow-Origin", "*")  # Restrict in production
-    self.end_headers()
-    self.wfile.write(response_body)
-```
+### A06:2021 - Vulnerable and Outdated Components
+✅ **Pass** - Security scanner reports no dependency vulnerabilities. Dependencies are checked via `safety check`.
 
-### 3. Implement CSRF Protection
-If the API will be used from web browsers, implement CSRF protection:
+### A07:2021 - Identification and Authentication Failures
+✅ **Pass** - Authentication implementation looks correct with Bearer token validation. Token comparison is constant-time (Python string comparison).
 
-- Use SameSite=Lax or Strict cookie attributes
-- Implement custom headers (X-CSRF-Token) for POST requests
-- Validate CSRF tokens on state-changing endpoints
+### A08:2021 - Software and Data Integrity Failures
+⚠️ **Low** - No signature verification for uploaded files or data. File integrity checked via JSON validation but not cryptographic signatures.
 
-### 4. Add Authentication (If Exposure Increases)
-If the server will be exposed to network access:
+### A09:2021 - Security Logging and Monitoring
+⚠️ **Low** - Logging is implemented but security events could be more comprehensive. No alerting configuration visible.
 
-```python
-# Example: Add token authentication middleware
-def authenticate(handler):
-    def check(self):
-        token = self.headers.get("Authorization", "")
-        # Validate token against known keys
-        if token != f"Bearer {os.getenv('API_TOKEN')}":
-            self._send_error_response("Unauthorized", 401)
-            return
-        handler(self)
-
-    return check
-```
-
-### 5. Rate Limiting (If Exposure Increases)
-Implement rate limiting for public endpoints:
-
-```python
-# Simple rate limiting example
-import time
-
-
-class RateLimiter:
-    def __init__(self, max_requests=100, window=60):
-        self.max_requests = max_requests
-        self.window = window
-        self.requests = {}
-
-    def check(self, client_id):
-        now = time.time()
-        if client_id not in self.requests:
-            self.requests[client_id] = []
-
-        # Remove old requests outside the window
-        self.requests[client_id] = [req_time for req_time in self.requests[client_id] if now - req_time < self.window]
-
-        if len(self.requests[client_id]) >= self.max_requests:
-            return False
-
-        self.requests[client_id].append(now)
-        return True
-```
+### A10:2021 - Server-Side Request Forgery (SSRF)
+✅ **Pass** - No outbound requests found that could be exploited for SSRF. The security scanner runs locally.
 
 ---
 
-## OWASP Top 10 Compliance Summary
+## Recommendations
 
-| OWASP Category | Status | Notes |
-|----------------|--------|-------|
-| A01: Injection | ✅ PASS | No SQL/NoSQL/Command injection found |
-| A02: Broken Auth | ⚠️ LOW | No auth implemented (local utility) |
-| A03: Sensitive Data Exposure | ✅ PASS | No secrets exposed in logs/errors |
-| A04: XML External Entities | N/A | No XML processing found |
-| A05: Broken Access Control | ⚠️ LOW | No access controls (local utility) |
-| A06: Security Misconfiguration | ⚠️ MEDIUM | CORS set to `*` |
-| A07: Cross-Site Scripting | ✅ PASS | Output properly escaped |
-| A08: Insecure Deserialization | ✅ PASS | No deserialization of untrusted data |
-| A09: Using Vulnerable Components | ✅ PASS | No vulnerable dependencies detected |
-| A10: Insufficient Logging & Monitoring | ✅ PASS | Proper logging configured |
+### Immediate (Critical)
+
+1. **Remove hardcoded tokens from documentation files**
+   - Replace `export AUTH_TOKEN="value"` with `export AUTH_TOKEN="${AUTH_TOKEN}"`
+   - Add documentation files to scanner exclusion list
+   - Update all report templates to use environment variable placeholders
+
+### Short-term (High)
+
+2. **Enable authentication for production**
+   - Set `AUTH_TOKEN` environment variable when deploying
+   - Add startup validation to ensure auth is configured
+   - Document the required environment variables
+
+3. **Implement CSRF protection**
+   - Add CSRF token generation and validation
+   - Add `X-CSRF-Token` header requirement for POST requests
+   - Set `SameSite=Strict` or `Lax` on cookies if used
+
+### Medium-term (Medium)
+
+4. **Add input validation middleware**
+   - Validate all incoming request payloads
+   - Add schema validation (e.g., using Pydantic)
+
+5. **Enhance logging and monitoring**
+   - Log authentication failures
+   - Log rate limit exceedances
+   - Add alerting for suspicious activity
+
+6. **Secure the debug/reports directory**
+   - Ensure `debug` directory is not web-accessible
+   - Add `.htaccess` or web server config to deny access
+   - Consider moving to a non-web-accessible location
+
+### Long-term
+
+7. **Upgrade to a modern web framework**
+   - Consider FastAPI or Flask with built-in security features
+   - Add automatic security headers via middleware
+   - Add request validation and serialization
+
+8. **Implement secret management**
+   - Use environment variable injection at deployment time
+   - Consider secret manager (AWS Secrets Manager, HashiCorp Vault)
+   - Add pre-commit hooks (git-secrets, truffleHog)
 
 ---
 
-## Final Risk Assessment
+## Action Items
 
-**Overall Risk Level: LOW**
+| Priority | Task | Owner | Due |
+|----------|------|-------|-----|
+| Critical | Remove hardcoded tokens from documentation files | Security team | Immediately |
+| High | Set AUTH_TOKEN env var for production deployment | DevOps | Next deployment |
+| Medium | Implement CSRF protection for POST endpoints | Backend team | 2 weeks |
+| Medium | Ensure debug directory is not web-accessible | DevOps | 2 weeks |
+| Low | Enhance logging for security events | Backend team | 1 month |
+| Low | Add pre-commit hooks to prevent secret commits | Dev team | 1 month |
 
-The codebase is reasonably secure for a local desktop utility. The main concerns are:
+---
 
-1. **CORS configuration** (`Access-Control-Allow-Origin: *`) - Should be restricted if the server is exposed publicly
-2. **No authentication/authorization** - Acceptable for local use, concerning for public deployment
-3. **No rate limiting** - Acceptable for local use, concerning for public deployment
-
-**No critical or high-severity vulnerabilities were identified.**
-
-The codebase demonstrates good security practices including:
-- Proper input validation
-- Output escaping/sanitization
-- Safe error handling
-- No hardcoded secrets
-- Comprehensive test coverage (168 tests passing)
-
-**Recommendation:** The codebase is suitable for use as-is if deployed locally. If exposed to network access, implement the recommendations above, particularly CORS restriction and authentication.
+**Report generated by:** security-reviewer agent  
+**Scan tool:** security_scanner.py (custom security scanning module)  
+**Next review:** 2026-12-26 or upon significant code changes

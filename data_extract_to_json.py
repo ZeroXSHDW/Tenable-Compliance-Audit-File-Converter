@@ -10,6 +10,100 @@ from typing import Any
 from audit_utils import detect_encoding, get_debug_dir, make_file_logger, validate_json_file
 
 __version__ = "2.3.2"
+
+# Field length constants for validation and truncation
+MAX_FIELD_LENGTH = 256
+MAX_SHORT_FIELD_LENGTH = 64
+MAX_VALUE_LENGTH = 10000  # 10KB limit to prevent excessive memory usage
+
+
+def validate_field_length(value: str, max_length: int = MAX_FIELD_LENGTH) -> bool:
+    """Validate that a field value does not exceed the maximum length.
+
+    Args:
+        value: The field value to validate.
+        max_length: Maximum allowed length (defaults to MAX_FIELD_LENGTH).
+
+    Returns:
+        True if value is within limits, False if it exceeds.
+    """
+    if not isinstance(value, str):
+        return True  # Non-string values handled elsewhere
+
+    if len(value) > max_length:
+        logging.getLogger(__name__).warning(
+            f"Field value exceeds maximum length of {max_length}: "
+            f"got {len(value)} characters"
+        )
+        return False
+    return True
+
+
+def validate_value_content(value: str) -> bool:
+    """Validate the content of a field value for security.
+
+    Checks for:
+    - Null bytes
+    - Control characters that could cause issues
+    - Excessively long values
+
+    Args:
+        value: The field value to validate.
+
+    Returns:
+        True if value content is valid, False if dangerous content detected.
+    """
+    if not isinstance(value, str):
+        return True
+
+    # Check for null bytes
+    if "\x00" in value:
+        logging.getLogger(__name__).warning("Field value contains null bytes")
+        return False
+
+    # Check for control characters (except common whitespace)
+    # \t, \n, \r are allowed as they're common in formatted text
+    for _i, char in enumerate(value):
+        if ord(char) < 32 and char not in ("\t", "\n", "\r"):
+            logging.getLogger(__name__).warning(
+                f"Field value contains control character '{char}' (ord={ord(char)})"
+            )
+            return False
+
+    # Check maximum value length
+    if len(value) > MAX_VALUE_LENGTH:
+        logging.getLogger(__name__).warning(
+            f"Field value exceeds maximum value length of {MAX_VALUE_LENGTH}: "
+            f"got {len(value)} characters"
+        )
+        return False
+
+    return True
+
+
+def truncate_field_length(value: str, max_length: int) -> str:
+    """Truncate a field value to the maximum length, appending '...' if truncated.
+
+    Args:
+        value: The field value to truncate.
+        max_length: Maximum allowed length (the '...' is included in this count).
+
+    Returns:
+        The truncated value. If the value was longer than max_length, returns
+        the value truncated to max_length - 3 characters with '...' appended.
+        Otherwise, returns the original value unchanged.
+    """
+    if not isinstance(value, str):
+        return value
+    if len(value) > max_length:
+        # Truncate to max_length - 3 characters and append '...'
+        # (3 chars for "...")
+        truncated = value[: max_length - 3] + "..."
+        logging.getLogger(__name__).info(
+            f"Field value truncated from {len(value)} to {max_length - 3} characters"
+        )
+        return truncated
+    return value
 __changelog__ = """
 2.0.0:
 - Initial implementation for extracting audit files to JSON
@@ -47,8 +141,8 @@ __changelog__ = """
 2.3.2:
 - Refactored per-file logger setup to use the centralized
   audit_utils.make_file_logger helper (removes duplicated handler code)
-- Added close_file_logger helper for safe handler teardown
 """
+
 
 
 def close_file_logger(file_logger: logging.Logger) -> None:
@@ -100,8 +194,8 @@ def extract_to_json(audit_file: str, output_dir: str, config: dict, logger: logg
         content = content.lstrip("\ufeff")
 
         # Parse audit file
-        items: list[dict] = []
-        current_item: dict = {}
+        items: list[dict[str, Any]] = []
+        current_item: dict[str, Any] = {}
         current_key: str = ""
         in_block = False
         block_type: str = ""
@@ -145,6 +239,12 @@ def extract_to_json(audit_file: str, output_dir: str, config: dict, logger: logg
                         # Strip surrounding quotes if present (for quoted values)
                         if value.startswith('"') and value.endswith('"') and len(value) >= 2:
                             value = value[1:-1]
+                        # Validate value content for security
+                        if not validate_value_content(value):
+                            logging.getLogger(__name__).warning(
+                                f"Invalid value content in key '{key}', skipping value sanitization"
+                            )
+                            value = ""  # Sanitize invalid values
                         current_item[key] = value
                         current_key = key
                     continue
@@ -184,6 +284,18 @@ def extract_to_json(audit_file: str, output_dir: str, config: dict, logger: logg
                 if desc_value is None or desc_value == "":
                     continue
             filtered_items.append(filtered_item)
+
+        # Validate field lengths after filtering
+        for filtered_item in filtered_items:
+            for field_name, field_value in filtered_item.items():
+                if isinstance(field_value, str):
+                    # Use shorter limit for certain fields, default for others
+                    max_len = (
+                        MAX_SHORT_FIELD_LENGTH
+                        if field_name in {"type", "cmd", "check_type", "check_id"}
+                        else MAX_FIELD_LENGTH
+                    )
+                    validate_field_length(field_value, max_length=max_len)
 
         # Write JSON output
         with open(json_output, "w", encoding="utf-8") as f:

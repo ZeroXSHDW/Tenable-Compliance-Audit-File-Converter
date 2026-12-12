@@ -346,7 +346,7 @@ class TestWriteHtmlEdgeCases(unittest.TestCase):
             with open(html_path, encoding="utf-8") as f:
                 content = f.read()
             self.assertIn("<table>", content)
-            self.assertIn("<th>description</th>", content)
+            self.assertIn('<th scope="col">description</th>', content)
             # No data rows
             self.assertEqual(content.count("<tr>"), 1)  # Only header row
 

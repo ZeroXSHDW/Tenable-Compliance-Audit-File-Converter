@@ -32,7 +32,7 @@ class RateLimitConfig:
         window_seconds: Time window in seconds for rate limiting.
     """
 
-    max_requests: int = 100
+    max_requests: int = 50
     window_seconds: int = 60
 
 
@@ -89,8 +89,7 @@ class RateLimiter:
         now = time.time()
         # Clean old requests outside the window
         self._requests[client_ip] = [
-            timestamp for timestamp in self._requests[client_ip]
-            if now - timestamp < self.window_seconds
+            timestamp for timestamp in self._requests[client_ip] if now - timestamp < self.window_seconds
         ]
 
         if len(self._requests[client_ip]) >= self.max_requests:
@@ -110,8 +109,7 @@ class RateLimiter:
         """
         now = time.time()
         recent_requests = [
-            timestamp for timestamp in self._requests[client_ip]
-            if now - timestamp < self.window_seconds
+            timestamp for timestamp in self._requests[client_ip] if now - timestamp < self.window_seconds
         ]
         return max(0, self.max_requests - len(recent_requests))
 
@@ -136,9 +134,10 @@ def load_security_config() -> SecurityConfig:
 
     Environment Variables:
         CORS_ORIGIN: Comma-separated list of allowed CORS origins.
-                     Use "*" for no restriction. Default: "http://localhost:8080"
+                     Default: "http://localhost:8080"
+                     Warning: Do not use "*" in production - it creates security risks.
         AUTH_TOKEN: Optional authentication token. If empty, no auth required.
-        RATE_LIMIT_MAX: Maximum requests per window. Default: 100
+        RATE_LIMIT_MAX: Maximum requests per window. Default: 50
         RATE_LIMIT_WINDOW: Rate limit window in seconds. Default: 60
 
     Returns:
@@ -151,25 +150,16 @@ def load_security_config() -> SecurityConfig:
     else:
         allowed_origins = [origin.strip() for origin in cors_origin.split(",") if origin.strip()]
 
-    # Parse auth token (None means no auth required)
+    # Parse auth token
     auth_token = os.environ.get("AUTH_TOKEN")
-    if not auth_token:
-        auth_token = None
 
     # Parse rate limit settings
-    rate_limit_max = int(os.environ.get("RATE_LIMIT_MAX", "100"))
-    rate_limit_window = int(os.environ.get("RATE_LIMIT_WINDOW", "60"))
+    rate_limit_max = int(os.environ.get("RATE_LIMIT_MAX", str(RateLimitConfig.max_requests)))
+    rate_limit_window = int(os.environ.get("RATE_LIMIT_WINDOW", str(RateLimitConfig.window_seconds)))
 
-    rate_limit = RateLimitConfig(
-        max_requests=rate_limit_max,
-        window_seconds=rate_limit_window
-    )
+    rate_limit = RateLimitConfig(max_requests=rate_limit_max, window_seconds=rate_limit_window)
 
-    return SecurityConfig(
-        allowed_origins=allowed_origins,
-        auth_token=auth_token,
-        rate_limit=rate_limit
-    )
+    return SecurityConfig(allowed_origins=allowed_origins, auth_token=auth_token, rate_limit=rate_limit)
 
 
 # Module-level singleton for convenience
@@ -199,8 +189,7 @@ def get_rate_limiter() -> RateLimiter:
     if _rate_limiter is None:
         config = get_config()
         _rate_limiter = RateLimiter(
-            max_requests=config.rate_limit.max_requests,
-            window_seconds=config.rate_limit.window_seconds
+            max_requests=config.rate_limit.max_requests, window_seconds=config.rate_limit.window_seconds
         )
     return _rate_limiter
 

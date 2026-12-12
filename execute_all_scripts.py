@@ -7,7 +7,6 @@ import sys
 from typing import Any
 
 from audit_extract_helper import process_file
-from audit_parse_detector import detect_audit_fields
 from audit_utils import (
     get_config_checksum,
     get_debug_dir,
@@ -17,6 +16,7 @@ from audit_utils import (
     verify_config_unchanged,
 )
 from data_extract_to_json import extract_to_json
+from field_detection import detect_all_fields
 from generate_status_log import generate_status
 
 __version__ = "2.3.2"
@@ -116,7 +116,7 @@ __changelog__ = """
 """
 
 
-def setup_field_accuracy_logger(debug_dir: str, config: dict | None = None) -> logging.Logger:
+def setup_field_accuracy_logger(debug_dir: str, config: dict[str, Any] | None = None) -> logging.Logger:
     """Set up logger for field accuracy (file-only, fresh handlers)."""
     log_file = os.path.join(debug_dir, "field_accuracy_log.txt")
     return make_file_logger("field_accuracy", log_file, config or {})
@@ -137,14 +137,13 @@ def detect_fields(audit_file: str, logger: logging.Logger) -> set[str]:
     """Detect fields in an audit file.
 
     Returns a set of field names found in the audit file.
+
+    Note: This function is kept for backward compatibility.
+    The primary field detection logic has been moved to
+    :mod:`field_detection` module.
     """
-    try:
-        all_keys, _, _ = detect_audit_fields(audit_file, set())
-        logger.info(f"Detected fields in {audit_file}: {sorted(all_keys)}")
-        return all_keys
-    except Exception as e:
-        logger.error(f"Failed to detect fields in {audit_file}: {e!s}")
-        return set()
+    from field_detection import detect_fields as _detect_fields
+    return _detect_fields(audit_file, logger)
 
 
 def update_config_fields(
@@ -196,7 +195,12 @@ def update_config_fields(
 
 
 def process_audit_file(
-    audit_file: str, platform: str, output_dir: str, config: dict, logger: logging.Logger, dry_run: bool = False
+    audit_file: str,
+    platform: str,
+    output_dir: str,
+    config: dict[str, Any],
+    logger: logging.Logger,
+    dry_run: bool = False,
 ) -> bool:
     """Process a single audit file with the updated config."""
     try:
@@ -527,15 +531,7 @@ def execute_all(
         # Auto-reconcile config.json key_fields with union of detected fields across all platforms
         if config_path is None:
             config_path = os.path.join(os.getcwd(), "config.json")
-        all_detected_fields: set[str] = set()
-        platforms_root = portal_audits_dir if os.path.isdir(portal_audits_dir) else audit_dir
-        for platform in sorted(os.listdir(platforms_root)):
-            platform_dir = os.path.join(platforms_root, platform)
-            if not os.path.isdir(platform_dir):
-                continue
-            for audit_file in glob.glob(os.path.join(platform_dir, "*.audit")):
-                detected = detect_fields(audit_file, logger)
-                all_detected_fields.update(detected)
+        all_detected_fields = detect_all_fields(audit_dir, logger)
 
         if all_detected_fields:
             current_key_fields = set(config.get("preprocessing", {}).get("key_fields", []))

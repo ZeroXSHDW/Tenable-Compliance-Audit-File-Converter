@@ -267,7 +267,7 @@ def get_debug_dir(config: dict | None = None, default: str = "debug") -> str:
     """
     if config is None:
         return default
-    return config.get("directories", {}).get("debug_dir", default)
+    return config.get("directories", {}).get("debug_dir", default)  # type: ignore[return-value]
 
 
 def detect_encoding(file_path: str, logger: logging.Logger) -> tuple[str, str]:
