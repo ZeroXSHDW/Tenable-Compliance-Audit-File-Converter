@@ -384,13 +384,11 @@ class SecurityScanner:
         secrets_findings = self.scan_secrets()
         # Filter out test files, prompt files, and documentation placeholders for final report
         secrets_findings = [
-            f for f in secrets_findings
+            f
+            for f in secrets_findings
             if not any(
                 x.lower() in f["file"].lower()
-                for x in [
-                    "test_", "prompts/", ".pem", "implementation_plan",
-                    "security_scan_report"
-                ]
+                for x in ["test_", "prompts/", ".pem", "implementation_plan", "security_scan_report"]
             )
         ]
         self.results["findings"]["secrets"] = secrets_findings

@@ -562,5 +562,255 @@ another.key: also ignored
             self.assertNotIn("invalid-key", data[0])
 
 
+class TestValidateFieldLength(unittest.TestCase):
+    """Tests for validate_field_length function."""
+
+    def setUp(self):
+        """Set up test fixtures."""
+        self.logger = logging.getLogger("data_extract_to_json")
+        self.logger.addHandler(logging.NullHandler())
+
+    def test_validate_field_length_within_limits(self) -> None:
+        """Test validate_field_length with value within limits."""
+        from data_extract_to_json import validate_field_length
+
+        # Short values should return True
+        self.assertTrue(validate_field_length("short value"))
+        # Exactly at MAX_FIELD_LENGTH should return True
+        self.assertTrue(validate_field_length("a" * 256))
+        # At MAX_SHORT_FIELD_LENGTH should return True
+        self.assertTrue(validate_field_length("a" * 64))
+
+    def test_validate_field_length_exceeds_max(self) -> None:
+        """Test validate_field_length with value exceeding MAX_FIELD_LENGTH."""
+        from data_extract_to_json import MAX_FIELD_LENGTH, validate_field_length
+
+        # Create a value that exceeds the limit
+        long_value = "a" * (MAX_FIELD_LENGTH + 1)
+
+        with self.assertLogs("data_extract_to_json", level="WARNING") as cm:
+            result = validate_field_length(long_value)
+
+        self.assertFalse(result)
+        self.assertTrue(any("exceeds maximum" in msg.lower() for msg in cm.output))
+
+    def test_validate_field_length_with_custom_max(self) -> None:
+        """Test validate_field_length with custom max_length parameter."""
+        from data_extract_to_json import validate_field_length
+
+        custom_limit = 100
+        short_value = "a" * 50
+        long_value = "a" * 150
+
+        self.assertTrue(validate_field_length(short_value, max_length=custom_limit))
+
+        with self.assertLogs("data_extract_to_json", level="WARNING"):
+            result = validate_field_length(long_value, max_length=custom_limit)
+
+        self.assertFalse(result)
+
+    def test_validate_field_length_empty_string(self) -> None:
+        """Test validate_field_length with empty string."""
+        from data_extract_to_json import validate_field_length
+
+        # Empty string should be valid (within limits)
+        self.assertTrue(validate_field_length(""))
+
+    def test_validate_field_length_exact_boundary(self) -> None:
+        """Test validate_field_length at exact boundary values."""
+        from data_extract_to_json import MAX_FIELD_LENGTH, validate_field_length
+
+        # Exactly at MAX_FIELD_LENGTH - should pass
+        value_at_limit = "x" * MAX_FIELD_LENGTH
+        self.assertTrue(validate_field_length(value_at_limit))
+
+        # One character over MAX_FIELD_LENGTH - should fail
+        value_over_limit = "x" * (MAX_FIELD_LENGTH + 1)
+        with self.assertLogs("data_extract_to_json", level="WARNING"):
+            result = validate_field_length(value_over_limit)
+        self.assertFalse(result)
+
+
+class TestTruncateFieldLength(unittest.TestCase):
+    """Tests for truncate_field_length function."""
+
+    def setUp(self):
+        """Set up test fixtures."""
+        self.logger = logging.getLogger("test_truncate")
+        self.logger.addHandler(logging.NullHandler())
+
+    def test_truncate_field_length_within_limits(self) -> None:
+        """Test truncate_field_length with value within limits - no truncation."""
+        from data_extract_to_json import truncate_field_length
+
+        # Short values should not be truncated
+        self.assertEqual(truncate_field_length("short value", 100), "short value")
+        self.assertEqual(truncate_field_length("a" * 100, 100), "a" * 100)  # Exactly at limit
+
+    def test_truncate_field_length_exceeds_max(self) -> None:
+        """Test truncate_field_length with value exceeding max_length."""
+        from data_extract_to_json import MAX_FIELD_LENGTH, truncate_field_length
+
+        # Value exceeding MAX_FIELD_LENGTH should be truncated with '...'
+        long_value = "a" * 300
+        truncated = truncate_field_length(long_value, MAX_FIELD_LENGTH)
+
+        # Should be exactly MAX_FIELD_LENGTH (256) characters
+        self.assertEqual(len(truncated), MAX_FIELD_LENGTH)
+        # Should end with '...'
+        self.assertTrue(truncated.endswith("..."))
+        # Should contain original content (truncated)
+        self.assertEqual(truncated[:253], "a" * 253)
+
+    def test_truncate_field_length_exact_boundary(self) -> None:
+        """Test truncate_field_length at exact boundary values."""
+        from data_extract_to_json import MAX_FIELD_LENGTH, truncate_field_length
+
+        # Exactly at MAX_FIELD_LENGTH - should not be truncated
+        value_at_limit = "x" * MAX_FIELD_LENGTH
+        self.assertEqual(truncate_field_length(value_at_limit, MAX_FIELD_LENGTH), value_at_limit)
+
+        # One character over - should be truncated
+        value_over_limit = "x" * (MAX_FIELD_LENGTH + 1)
+        truncated = truncate_field_length(value_over_limit, MAX_FIELD_LENGTH)
+        self.assertEqual(len(truncated), MAX_FIELD_LENGTH)
+        self.assertTrue(truncated.endswith("..."))
+
+    def test_truncate_field_length_custom_max(self) -> None:
+        """Test truncate_field_length with custom max_length."""
+        from data_extract_to_json import truncate_field_length
+
+        custom_limit = 50
+        value = "a" * 100
+
+        truncated = truncate_field_length(value, custom_limit)
+        self.assertEqual(len(truncated), custom_limit)
+        self.assertTrue(truncated.endswith("..."))
+        self.assertEqual(truncated[:47], "a" * 47)
+
+    def test_truncate_field_length_short_field(self) -> None:
+        """Test truncate_field_length with short field length like MAX_SHORT_FIELD_LENGTH."""
+        from data_extract_to_json import MAX_SHORT_FIELD_LENGTH, truncate_field_length
+
+        # Create a value that exceeds MAX_SHORT_FIELD_LENGTH (64)
+        long_value = "x" * 100
+        truncated = truncate_field_length(long_value, MAX_SHORT_FIELD_LENGTH)
+
+        self.assertEqual(len(truncated), MAX_SHORT_FIELD_LENGTH)
+        self.assertTrue(truncated.endswith("..."))
+
+    def test_truncate_field_length_empty_string(self) -> None:
+        """Test truncate_field_length with empty string."""
+        from data_extract_to_json import truncate_field_length
+
+        self.assertEqual(truncate_field_length("", 100), "")
+
+    def test_truncate_field_length_non_string(self) -> None:
+        """Test truncate_field_length with non-string input."""
+        from data_extract_to_json import truncate_field_length
+
+        # Non-string values should be returned unchanged
+        self.assertEqual(truncate_field_length(123, 100), 123)
+        self.assertEqual(truncate_field_length(None, 100), None)  # type: ignore
+        self.assertEqual(truncate_field_length(["list"], 100), ["list"])
+
+
+class TestFieldLengthIntegration(unittest.TestCase):
+    """Tests for field length validation integration in extract_to_json."""
+
+    def setUp(self):
+        """Set up test fixtures."""
+        self.logger = logging.getLogger("test_field_length_integration")
+        self.logger.addHandler(logging.NullHandler())
+
+    def test_extract_to_json_with_long_field_values_logs_warning(self) -> None:
+        """Test that extract_to_json logs warnings for long field values."""
+        from data_extract_to_json import extract_to_json
+
+        with tempfile.TemporaryDirectory() as tmp:
+            audit_path = Path(tmp) / "long_field.audit"
+            # Create a field value that exceeds MAX_FIELD_LENGTH (256 chars)
+            long_description = "x" * 300
+            audit_content = f"""<item>
+description: {long_description}
+type: CHECK_TYPE
+</item>"""
+            with open(audit_path, "w", encoding="utf-8") as f:
+                f.write(audit_content)
+
+            config = {
+                "directories": {"debug_dir": tmp},
+                "logging": {"level": "WARNING", "format": "%(message)s"},
+                "fields": ["description", "type"],
+            }
+
+            # Capture logs - warning is logged using module logger 'data_extract_to_json'
+            with self.assertLogs("data_extract_to_json", level="WARNING") as cm:
+                extract_to_json(str(audit_path), tmp, config, self.logger)
+
+            # Check that warning was logged for the long field
+            warning_messages = [msg for msg in cm.output if "exceeds" in msg.lower() or "description" in msg.lower()]
+            self.assertTrue(len(warning_messages) > 0, "Should have logged warning for long field")
+
+    def test_extract_to_json_with_short_field_values_no_warning(self) -> None:
+        """Test that extract_to_json does not warn for short field values."""
+        from data_extract_to_json import extract_to_json
+
+        with tempfile.TemporaryDirectory() as tmp:
+            audit_path = Path(tmp) / "short_field.audit"
+            audit_content = """<item>
+description: This is a short description
+type: CHECK_TYPE
+</item>"""
+            with open(audit_path, "w", encoding="utf-8") as f:
+                f.write(audit_content)
+
+            config = {
+                "directories": {"debug_dir": tmp},
+                "logging": {"level": "INFO", "format": "%(message)s"},
+                "fields": ["description", "type"],
+            }
+
+            json_path = extract_to_json(str(audit_path), tmp, config, self.logger)
+
+            with open(json_path, encoding="utf-8") as f:
+                data = json.load(f)
+
+            # Should extract successfully without issues
+            self.assertEqual(len(data), 1)
+            self.assertEqual(data[0]["description"], "This is a short description")
+
+    def test_extract_to_json_preserves_long_values(self) -> None:
+        """Test that extract_to_json preserves values even when they exceed limits."""
+        from data_extract_to_json import extract_to_json
+
+        with tempfile.TemporaryDirectory() as tmp:
+            audit_path = Path(tmp) / "preserve_long.audit"
+            # Value exceeds MAX_FIELD_LENGTH but should still be in output
+            long_value = "y" * 300
+            audit_content = f"""<item>
+description: {long_value}
+type: CHECK_TYPE
+</item>"""
+            with open(audit_path, "w", encoding="utf-8") as f:
+                f.write(audit_content)
+
+            config = {
+                "directories": {"debug_dir": tmp},
+                "logging": {"level": "WARNING", "format": "%(message)s"},
+                "fields": ["description", "type"],
+            }
+
+            json_path = extract_to_json(str(audit_path), tmp, config, self.logger)
+
+            with open(json_path, encoding="utf-8") as f:
+                data = json.load(f)
+
+            # Value should be preserved (no truncation yet - just warning)
+            self.assertEqual(len(data), 1)
+            self.assertEqual(data[0]["description"], long_value)
+            self.assertEqual(len(data[0]["description"]), 300)
+
+
 if __name__ == "__main__":
     unittest.main()

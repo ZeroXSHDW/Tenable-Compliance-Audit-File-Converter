@@ -241,7 +241,7 @@ def write_html(
     config: dict[str, Any],
     logger: logging.Logger,
 ) -> None:
-    """Write items to an HTML file."""
+    """Write items to an HTML file with responsive design and improved styling."""
     if not fields:
         logger.warning("No fields provided for HTML output, creating empty table")
 
@@ -250,21 +250,59 @@ def write_html(
 
     try:
         with open(html_file, "w", encoding="utf-8") as f:
-            f.write("<!DOCTYPE html>\n<html>\n<head>\n")
+            f.write("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n")
             f.write('<meta charset="utf-8">\n')
+            f.write('<meta name="viewport" content="width=device-width, initial-scale=1">\n')
             f.write("<title>Audit Data</title>\n")
             f.write("<style>\n")
-            f.write("table { border-collapse: collapse; width: 100%; }\n")
-            f.write("th, td { border: 1px solid black; padding: 8px; text-align: left; }\n")
-            f.write("th { background-color: #f2f2f2; }\n")
+            f.write("/* Container for responsive table scroll */\n")
+            f.write(".table-container { overflow-x: auto; margin: 1rem 0; }\n")
+            f.write("\n")
+            f.write("/* Table base styles */\n")
+            f.write("table { border-collapse: collapse; width: 100%; table-layout: fixed; }\n")
+            f.write("table { font-size: 14px; }\n")
+            f.write("th, td { border: 1px solid #ddd; padding: 8px 12px; text-align: left; }\n")
+            f.write("th, td { vertical-align: top; }\n")
+            f.write("\n")
+            f.write("/* Header styles */\n")
+            f.write("th { background-color: #f2f2f2; font-weight: 600; }\n")
+            f.write("th { font-family: Arial, sans-serif; color: #333; }\n")
+            f.write("th:first-child { position: sticky; top: 0; z-index: 2; }\n")
+            f.write("\n")
+            f.write("/* Cell styles */\n")
+            f.write("td { font-family: Arial, sans-serif; }\n")
+            f.write("td { overflow-wrap: break-word; word-wrap: break-word; }\n")
+            f.write("td { white-space: pre-wrap; }\n")
+            f.write("td:first-child { position: sticky; top: 0; z-index: 1; }\n")
+            f.write("td:first-child { background-color: #f9f9f9; }\n")
+            f.write("\n")
+            f.write("/* Row striping */\n")
+            f.write("tbody tr:nth-child(even) { background-color: #fafafa; }\n")
+            f.write("\n")
+            f.write("/* Hover effects for row selection */\n")
+            f.write("tbody tr:hover { background-color: #f0f8ff; }\n")
+            f.write("\n")
+            f.write("/* Responsive column handling */\n")
+            f.write("@media (max-width: 768px) {\n")
+            f.write("  th, td { padding: 6px 8px; font-size: 13px; }\n")
+            f.write("  table { font-size: 12px; }\n")
+            f.write("}\n")
+            f.write("@media (max-width: 480px) {\n")
+            f.write("  th, td { padding: 4px 6px; }\n")
+            f.write("}\n")
             f.write("</style>\n")
             f.write("</head>\n<body>\n")
             f.write("<h1>Audit Data</h1>\n")
+            f.write("<div class=\"table-container\">\n")
             f.write("<table>\n")
-            f.write("<tr>\n")
-            for field in fields:
-                f.write(f"<th>{escape(field)}</th>\n")
-            f.write("</tr>\n")
+            if fields:
+                f.write("<thead>\n")
+                f.write("<tr>\n")
+                for field in fields:
+                    f.write(f'<th scope="col">{escape(field)}</th>\n')
+                f.write("</tr>\n")
+                f.write("</thead>\n")
+            f.write("<tbody>\n")
             for item in items:
                 f.write("<tr>\n")
                 for field in fields:
@@ -273,7 +311,9 @@ def write_html(
                     sanitized_value = sanitize_cell_value(str(value), field, html_file)
                     f.write(f"<td>{escape(sanitized_value)}</td>\n")
                 f.write("</tr>\n")
+            f.write("</tbody>\n")
             f.write("</table>\n")
+            f.write("</div>\n")
             f.write("</body>\n</html>")
         logger.info(f"Generated HTML file: {html_file}")
     except Exception as e:

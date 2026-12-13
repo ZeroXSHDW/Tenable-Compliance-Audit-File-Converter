@@ -197,9 +197,7 @@ def run_security_scan() -> tuple[bool, dict[str, Any]]:
         report = {
             "findings": results["findings"],
             "summary": results["summary"],
-            "report_path": str(
-                PROJECT_ROOT / "debug" / "security_reports" / "verify_report.json"
-            ),
+            "report_path": str(PROJECT_ROOT / "debug" / "security_reports" / "verify_report.json"),
         }
 
         # Scan is considered passed if no HIGH severity secrets or vulnerabilities
@@ -307,10 +305,7 @@ def main() -> int:
             status = "PASS" if sec_success else "FAIL"
             secrets = s.get("total_secrets", 0)
             vulns = s.get("total_vulnerabilities", 0)
-            print(
-                f"✓ Security Scan: {status} "
-                f"(secrets: {secrets}, vulnerabilities: {vulns})"
-            )
+            print(f"✓ Security Scan: {status} (secrets: {secrets}, vulnerabilities: {vulns})")
         else:
             print(f"✓ Security Scan: FAILED - {sec_info.get('error', 'Unknown error')}")
     else:
