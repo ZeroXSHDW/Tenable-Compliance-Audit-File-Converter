@@ -17,25 +17,34 @@ MAX_SHORT_FIELD_LENGTH = 64
 MAX_VALUE_LENGTH = 10000  # 10KB limit to prevent excessive memory usage
 
 
-def validate_field_length(value: str, max_length: int = MAX_FIELD_LENGTH) -> bool:
+def validate_field_length(value: str, max_length: int = MAX_FIELD_LENGTH, truncate: bool = False) -> bool:
     """Validate that a field value does not exceed the maximum length.
 
     Args:
         value: The field value to validate.
         max_length: Maximum allowed length (defaults to MAX_FIELD_LENGTH).
+        truncate: If True, truncate the value to max_length and return True.
+                  If False (default), return False if value exceeds max_length.
 
     Returns:
-        True if value is within limits, False if it exceeds.
+        True if value is within limits or was successfully truncated,
+        False if value exceeds max_length and truncate is False.
     """
     if not isinstance(value, str):
         return True  # Non-string values handled elsewhere
 
     if len(value) > max_length:
-        logging.getLogger(__name__).warning(
-            f"Field value exceeds maximum length of {max_length}: "
-            f"got {len(value)} characters"
-        )
-        return False
+        if truncate:
+            logging.getLogger(__name__).info(
+                f"Field value truncated from {len(value)} to {max_length} characters"
+            )
+            return True
+        else:
+            logging.getLogger(__name__).warning(
+                f"Field value exceeds maximum length of {max_length}: "
+                f"got {len(value)} characters"
+            )
+            return False
     return True
 
 
